@@ -80,12 +80,33 @@ class Charts(TestCase):
                     labels = [el.text for el in fig.iter(SVG + "text")]
                     for label in ("1.40M", "1.36M", "1.39M"):
                         self.assertIn(label, labels)
-                    self.assertIn("1.38M", content)
+                    self.assertIn("Mean tokens per 1%", labels)
+                    self.assertIn("1.38 million", labels)
                     self.assertIn("Preliminary example · 1 account", content)
                     self.assertNotIn("Week starting", content)
                     self.assertNotIn("Sol", content)
         with self.assertRaisesRegex(ValueError, "Private"):
             artifacts(summary({}, private=True))
+
+    def test_example_dates_align_with_the_dots_and_resets_divide_the_periods(self):
+        files = artifacts(summary({}))
+        for name, content in files.items():
+            if not name.endswith(".svg"):
+                continue
+            fig = ET.fromstring(content)
+            labels = {el.text: float(el.get("x")) for el in fig.iter(SVG + "text")}
+            dates = [labels[d] for d in ("13–14 Dec", "14–18 Dec", "18 Dec")]
+            self.assertEqual(dates, [float(dot.get("cx")) for dot in fig.iter(SVG + "circle")])
+            vertical = {
+                float(line.get("x1"))
+                for line in fig.iter(SVG + "line")
+                if line.get("x1") == line.get("x2")
+            }
+            for i in (1, 2):
+                x = labels[f"Reset {i}"]
+                self.assertIn(x, vertical)
+                self.assertLess(dates[i - 1], x)
+                self.assertLess(x, dates[i])
 
     def test_real_rates_replace_the_example_before_intervals_or_signals_are_available(self):
         for count in (1, 9, 10):
@@ -107,6 +128,7 @@ class Charts(TestCase):
                 self.assertEqual("Preliminary" in content, count < 10)
                 self.assertIn(f"{count} account" + ("s" if count != 1 else ""), content)
                 self.assertNotIn("1.38M", content)
+                self.assertNotIn("1.38 million", content)
 
     def test_weekly_intervals_do_not_imply_enough_matches_for_a_change_test(self):
         docs = cohort(W1, 10, {ASTRA: 20_000_000})

@@ -15,9 +15,9 @@ WEEKS = 9
 ROW_HEIGHT = 188
 # Rounded figures from the README's worked example, separate from account-week data.
 EXAMPLE_PERIODS = (
-    ("Before reset 1", 65, 1.40),
-    ("Between resets", 91, 1.36),
-    ("After reset 2", 30, 1.39),
+    ("13–14 Dec", 65, 1.40),
+    ("14–18 Dec", 91, 1.36),
+    ("18 Dec", 30, 1.39),
 )
 EXAMPLE_OVERALL = 1.38  # Millions per point across all 186 points, not a mean of the labels.
 EXAMPLE_TITLE = "Preliminary example · 1 account"
@@ -173,43 +173,55 @@ class Figure:
 
 
 def example(dark, narrow=False):
-    """The three disclosed reset periods have no calendar-week or community interpretation."""
+    """Three reset periods from the same account, separate from the community series."""
     fig = Figure(dark, narrow)
     top = fig.warning(EXAMPLE_TITLE)
     color = fig.colors["gpt-6.3-astra"]
-    label = "Astra 6.3" if narrow else "GPT-6.3 Astra"
-    fig.text(20, top + 31, f"{label} · Pro Lite weekly limit", 17 if narrow else 19, color, 680)
+    model = "Astra 6.3" if narrow else "GPT-6.3 Astra"
+    fig.text(20, top + 31, f"{model} · Pro Lite weekly limit", 17 if narrow else 19, color, 680)
     fig.text(fig.width - 20, top + 31, "13–18 Dec 2026 GMT", 16, anchor="end")
-    fig.text(20, top + 70, f"{EXAMPLE_OVERALL:.2f}M weighted tokens per 1%", 28, fig.ink, 700)
-    fig.text(20, top + 97, "Six days, two resets. The dashed line shows the overall rate.", 16)
 
-    # Keep the small movements around the overall rate in proportion.
+    # Each dot represents a whole reset period, regardless of its duration.
+    left, right = (155, 420) if narrow else (205, 856)
+    step = (right - left) / len(EXAMPLE_PERIODS)
+
     def y(value):
-        return top + 200 - (value - EXAMPLE_OVERALL) * 950
+        return top + 157 - (value - EXAMPLE_OVERALL) * 950
 
-    left, right = (72, 418) if narrow else (95, 856)
-    for level in (1.46, EXAMPLE_OVERALL, 1.30):
-        overall = level == EXAMPLE_OVERALL
-        fig.text(left - 10, y(level) + 5, f"{level:.2f}M", 15, anchor="end")
-        fig.line(left, y(level), right, y(level), fig.muted if overall else fig.grid, 1.5, overall)
+    fig.text(20, top + 65, "Weighted tokens per 1%", 17, fig.ink, 650)
+    for level in (1.46, 1.30):
+        fig.text(left - 14, y(level) + 5, f"{level:.2f}M", 15, anchor="end")
+        fig.line(left, y(level), right, y(level))
+    mean = y(EXAMPLE_OVERALL)
+    fig.text(left - 14, mean - 7, "Mean tokens per 1%", 15, fig.ink, 550, "end")
+    fig.text(left - 14, mean + 18, f"{EXAMPLE_OVERALL:.2f} million", 23, fig.ink, 700, "end")
+    fig.line(left, mean, right, mean, fig.muted, 1.5, dashed=True)
+    for i in range(1, len(EXAMPLE_PERIODS)):
+        x = left + step * i
+        fig.text(x, top + 65, f"Reset {i}", 16, fig.muted, 600, "middle")
+        fig.line(x, top + 73, x, y(1.30), fig.muted, 1.5, opacity=0.7)
 
     previous = None
-    for i, (label, points, value) in enumerate(EXAMPLE_PERIODS):
-        x = left + (right - left) * (i + 0.5) / len(EXAMPLE_PERIODS)
+    for i, (dates, points, value) in enumerate(EXAMPLE_PERIODS):
+        x = left + step * (i + 0.5)
         if previous:
             fig.line(*previous, x, y(value), color, 3)
         previous = x, y(value)
         fig.dot(x, y(value), color, 6)
-        fig.text(x, y(value) + (28 if value < EXAMPLE_OVERALL else -15), f"{value:.2f}M", 19, color, 680, "middle")
-        fig.text(x, top + 305, label, 16, fig.ink, 600, "middle")
-        fig.text(x, top + 327, f"{points} points", 15, anchor="middle")
-    last = fig.caption(top + 361, "The last period was incomplete. This example is separate from community data.")
-    detail = ", ".join(f"{label} {rate:.2f}M" for label, _, rate in EXAMPLE_PERIODS)
+        dy = 28 if value < EXAMPLE_OVERALL else -15
+        fig.text(x, y(value) + dy, f"{value:.2f}M", 19, color, 680, "middle")
+        fig.text(x, top + 260, dates, 17, fig.ink, 600, "middle")
+        fig.text(x, top + 282, f"{points} points", 15, anchor="middle")
+    last = fig.caption(
+        top + 315, "The last period was incomplete. This example is separate from community data."
+    )
+    detail = ", ".join(f"{dates} {rate:.2f}M" for dates, _, rate in EXAMPLE_PERIODS)
     return fig.finish(
         last + 19,
         EXAMPLE_TITLE,
-        f"{CAUTION} GPT-6.3 Astra on Pro Lite, 13–18 Dec 2026. "
-        f"{EXAMPLE_OVERALL:.2f}M weighted tokens per 1% of the weekly limit. {detail}.",
+        f"{CAUTION} GPT-6.3 Astra on Pro Lite, 13–18 Dec 2026 GMT. "
+        f"Mean of {EXAMPLE_OVERALL:.2f} million weighted tokens per 1% of the weekly limit. "
+        f"Resets on 14 and 18 Dec. {detail}. The final period was incomplete.",
     )
 
 

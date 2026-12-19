@@ -13,15 +13,15 @@ No eligible community rates yet. The graph shows a worked example from one accou
 
 ### GPT-6.3 Astra · Pro Lite weekly limit · 13–18 December 2026 GMT
 
-These are three reset periods over six days. The last period was incomplete.
+The weekly limit reset partway through 14 and 18 December. The last period was incomplete.
 
-| Period | Points used | Weighted tokens per 1% |
+| Dates (GMT) | Points used | Weighted tokens per 1% |
 |---|---:|---:|
-| Before reset 1 | 65 | 1.40M |
-| Between resets | 91 | 1.36M |
-| After reset 2 | 30 | 1.39M |
+| 13–14 Dec | 65 | 1.40M |
+| 14–18 Dec | 91 | 1.36M |
+| 18 Dec | 30 | 1.39M |
 | **Overall** | **186** | **1.38M** |
 
-The overall rate uses total weighted tokens divided by total points. The [worked example](../README.md#methodology-v1) explains the rounding and limitations.
+The mean is total weighted tokens divided by total points. The [worked example](../README.md#methodology-v1) explains the rounding and limitations.
 
 [How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)

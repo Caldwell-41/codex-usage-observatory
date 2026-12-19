@@ -151,15 +151,15 @@ def artifacts(data):
             "",
             "### GPT-6.3 Astra · Pro Lite weekly limit · 13–18 December 2026 GMT",
             "",
-            "These are three reset periods over six days. The last period was incomplete.",
+            "The weekly limit reset partway through 14 and 18 December. The last period was incomplete.",
             "",
-            "| Period | Points used | Weighted tokens per 1% |",
+            "| Dates (GMT) | Points used | Weighted tokens per 1% |",
             "|---|---:|---:|",
             *[f"| {label} | {points} | {value:.2f}M |" for label, points, value in EXAMPLE_PERIODS],
             f"| **Overall** | **{sum(p for _, p, _ in EXAMPLE_PERIODS)}** | **{EXAMPLE_OVERALL:.2f}M** |",
             "",
             (
-                "The overall rate uses total weighted tokens divided by total points. "
+                "The mean is total weighted tokens divided by total points. "
                 "The [worked example](../README.md#methodology-v1) explains the rounding and limitations."
             ),
             "",

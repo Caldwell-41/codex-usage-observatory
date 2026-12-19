@@ -34,9 +34,9 @@ Read the dots from left to right. **Up** means more weighted tokens for the same
 <details>
 <summary><strong>What do the dots and lines mean?</strong></summary>
 
-- **Before any account qualifies**, the graph shows a one-account example. Two resets split six days into three periods. Each dot shows one period. The dashed line shows the overall rate.
+- **In the one-account example**, vertical lines mark resets. A reset splits a day, so its date appears in both periods. The dashed line shows the mean across all 186 percentage points.
 - **In community results**, each dot shows a weekly average. The number below it counts the accounts. A hollow dot means fewer than ten. A gap means no eligible data.
-- **The dashed line** across weekly dots shows their average. **Vertical bars**, when present, show an approximate 95% interval. Longer bars mean more uncertainty.
+- **The dashed line across weekly dots** shows their average. Vertical bars through the dots show approximate 95% intervals when available. Longer bars mean more uncertainty.
 
 </details>
 
