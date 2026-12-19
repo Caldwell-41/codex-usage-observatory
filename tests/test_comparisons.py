@@ -2,6 +2,7 @@
 
 import json
 from contextlib import redirect_stdout
+from datetime import date, timedelta
 from io import StringIO
 from pathlib import Path
 from random import Random
@@ -123,6 +124,65 @@ class Pricing(TestCase):
 
 
 class MatchedCommunity(TestCase):
+    def test_later_weeks_cannot_revoke_an_earlier_signal_or_model_comparison(self):
+        docs = {}
+        for i in range(15):
+            day = str(date.fromisoformat(W1) + timedelta(weeks=i))
+            for who in range(10):
+                amount = (100_000 if not i else 80_000) + who
+                docs[day, who, ALL] = week({ASTRA: amount, SOL: 5 * amount + i}, day)
+            if day == W3:
+                first = summary(docs, 200)
+        last = summary(docs, 200)
+        self.assertEqual(last["method"], "community-v2")
+        self.assertEqual(first["weekly"], [r for r in last["weekly"] if r["week"] <= W3])
+        self.assertEqual(first["comparisons"], last["comparisons"][:3])
+        self.assertTrue(first["weekly"][1]["flag"])
+        self.assertTrue(first["weekly"][2]["follow_up"]["confirmed"])
+        self.assertTrue(first["comparisons"][0]["flag"])
+        # Two models have both a one-week and a two-week test ending in W3.
+        follow = first["weekly"][2]["follow_up"]
+        self.assertEqual(follow["adjusted"], 4 * follow["p"])
+
+    def test_two_small_drops_are_visible_without_a_one_week_signal(self):
+        docs = {
+            (day, who, ALL): week({ASTRA: amount + who}, day)
+            for day, amount in ((W1, 100000), (W2, 91000), (W3, 82810))
+            for who in range(10)
+        }
+        rows = summary(docs, 200)["weekly"]
+        self.assertFalse(any(r["flag"] for r in rows))
+        self.assertTrue(rows[-1]["follow_up"]["flag"])
+        self.assertFalse(rows[-1]["follow_up"]["confirmed"])
+        text = report(docs)
+        self.assertIn("Two-week signal", text)
+        self.assertIn("-17.2%", text)
+        self.assertNotIn("Repeated", text)
+
+    def test_legacy_observations_cannot_change_current_signal_tests(self):
+        docs = {
+            (day, who, ALL): week({ASTRA: amount + who}, day, plan="plus")
+            for day, amount in ((W1, 100000), (W2, 80000))
+            for who in range(10)
+        }
+        expected = summary(docs, 200)["weekly"][-1]
+        for day, amount in [(W1, 100000), (W2, 140000)]:
+            for who in range(12):
+                doc = legacy(2, amount=amount + who)
+                doc["week"] = day
+                docs[day, who + 100, ASTRA] = doc
+        actual = summary(docs, 200)["weekly"][-1]
+        self.assertEqual(actual["paired"], 10)
+        self.assertEqual(actual["adjusted"], expected["adjusted"])
+
+    def test_meter_threshold_needs_twenty_points_and_two_days_of_movement(self):
+        for rises, eligible in [((10, 9), False), ((10, 10), True), ((20, 0), False)]:
+            doc = week({ASTRA: 100000})
+            for span, rise in zip(doc["spans"], rises):
+                span["end"] = rise
+            _, row = next(series(validate(encode(doc))))
+            self.assertEqual(row["eligible"], eligible)
+
     def test_price_comparison_pairs_the_same_person_plan_week_and_meter(self):
         docs = {}
         for i in range(12):
@@ -247,4 +307,8 @@ class MatchedCommunity(TestCase):
             self.assertEqual(data["comparisons"][0]["paired"], 1)
             for value in [participant(9999999), "9999999", "spans", str(root)]:
                 self.assertNotIn(value, out.getvalue())
+            args.json, args.stdout = False, True
+            with redirect_stdout(StringIO()) as out:
+                observatory.community(args)
+            self.assertTrue(out.getvalue().startswith("**Private comparison."))
             self.assertEqual(list(root.iterdir()), [candidate])

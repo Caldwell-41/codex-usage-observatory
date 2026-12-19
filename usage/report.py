@@ -120,6 +120,12 @@ def describe(rows, issues, start, end, prefix=""):
         "",
         f"{stamp(start)} to {stamp(end)} GMT, end excluded. Standard speed assumed where absent.",
         "",
+        (
+            "When the meter rises from 34% to 37%, you used three percentage points. "
+            "We add usage across resets, so totals can exceed 100. Divide the included tokens "
+            "by those points to get tokens per 1%."
+        ),
+        "",
         "Only supplied devices are covered. Missing devices, web chats or cloud work can bias the rates. "
         "Check that the inputs cover one account and all its activity.",
         "",

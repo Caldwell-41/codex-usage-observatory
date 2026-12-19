@@ -16,6 +16,8 @@ Read [README.md](README.md) for setup, extra computers, date selection and combi
 
 ## Maintenance
 
-Read [METHODS.md](METHODS.md) before changing models, measurement rules or schema, reviewing submissions or interpreting trends. Use synthetic test data. Keep personal reports, charts and posts out of Git. Review data with the trusted base validator, separately from code changes.
+Read [METHODS.md](METHODS.md) before reviewing submissions or interpreting trends. Review data with the trusted base validator, separately from code changes. Keep personal reports, charts and posts out of Git.
 
-Run `python3 -m unittest discover -s tests -v` and `python3 observatory.py community --stdout` after code changes. Verify local collection and preview stay offline. Version changes to public fields or measurement definitions and explain compatibility.
+1. For changes to collection, consent, measurements, submissions or charts, use the [rule map](METHODS.md#where-rules-live). Update the shared decision and check each caller against a synthetic example on both sides of the boundary. Obtain the owner's explicit approval before weakening a safeguard, test or reporting threshold.
+2. Version changes to public fields, measurement definitions and signal rules. Explain compatibility in the guide. For a bug fix, reproduce the failure with synthetic input and keep a regression test.
+3. Run `python3 -m unittest discover -s tests -v` and `python3 observatory.py community --stdout`. Verify collection and preview stay offline. For gallery changes follow the [publication steps](METHODS.md#publishing-community-charts) and run `python3 observatory.py charts --check`. Record results and any gaps in the [code PR](.github/pull_request_template.md).

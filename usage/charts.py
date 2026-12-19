@@ -12,6 +12,7 @@ from .models import MODELS
 from .stats import group
 
 WEEKS = 9
+ROW_HEIGHT = 168
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PLANS = {
     "prolite": "Pro Lite",
@@ -63,7 +64,7 @@ def dollars(n):
 
 def percent(n):
     if abs(n) >= 10000:
-        return f"{n:+.2g}%"
+        return ("+" if n > 0 else "−") + tokens(abs(n)) + "%"
     return f"{n:+.1f}%".replace("-0.0%", "0.0%").replace("+0.0%", "0.0%")
 
 
@@ -132,14 +133,10 @@ class Figure:
         )
 
 
-def waiting(dark, narrow=False, *, prior=False):
+def waiting(dark, narrow=False):
     fig = Figure(dark, narrow)
-    title = (
-        "No qualifying weeks in this period" if prior else "Waiting for the first qualifying week"
-    )
-    detail = (
-        f"A point needs {MIN_PAIRS} people using the same model, plan and limit in one GMT week."
-    )
+    title = "Waiting for the first qualifying week"
+    detail = f"A weekly average needs {MIN_PAIRS} people using the same model, plan and limit in one GMT week."
     fig.text(20, 34, title, 24, fig.ink, 650)
     y = fig.caption(62, detail)
     y = fig.caption(
@@ -151,7 +148,8 @@ def waiting(dark, narrow=False, *, prior=False):
 def _trend(fig, top, model, dates, records):
     """Plot only observed weeks with enough people. A missing week breaks the line."""
     by_date = {date.fromisoformat(r["week"]): r for r in records}
-    current = by_date.get(dates[-1])
+    latest = max(by_date)
+    current = by_date[latest]
     color = fig.colors[model]
     average = fmean(r["mean"] for r in records)
     low = min(r["mean_ci"][0] for r in records)
@@ -164,19 +162,20 @@ def _trend(fig, top, model, dates, records):
     end = ceiling * scale
 
     def y(v):
-        return top + 124 - (v - start) / (end - start) * 104
+        return top + ROW_HEIGHT - 20 - (v - start) / (end - start) * (ROW_HEIGHT - 40)
 
     fig.line(20, top, fig.width - 20, top)
-    fig.text(20, top + 23, model_name(model), 19, color, 680)
-    fig.text(20, top + 52, tokens(current["mean"]) if current else "—", 26, fig.ink, 690)
-    people = f"{current['n']} people" if current else "No estimate"
-    fig.text(20, top + 72, people)
+    fig.text(20, top + 22, model_name(model), 19, color, 680)
+    fig.text(20, top + 48, tokens(current["mean"]), 26, fig.ink, 690)
+    fig.text(20, top + 67, f"Median {tokens(current['median'])}", 14)
+    fig.text(20, top + 85, stamp(latest, True), 14)
+    fig.text(20, top + 103, f"{current['n']} people", 14)
     # Keep the headline token rate and API value on exactly the same cohort.
-    if current and current["priced"] == current["n"]:
-        fig.text(20, top + 91, f"API {dollars(current['api_mean'])}", 14)
+    if current["priced"] == current["n"]:
+        fig.text(20, top + 120, f"API {dollars(current['api_mean'])}", 14)
     if len(records) > 1:
-        fig.text(20, top + 113, f"{len(records)}-week mean", 14)
-        fig.text(20, top + 132, tokens(average), 16, fig.ink, 550)
+        fig.text(20, top + 139, f"{len(records)}-week mean", 14)
+        fig.text(20, top + 157, tokens(average), 16, fig.ink, 550)
     for i in range(bottom, ceiling + 1):
         value = i * scale
         fig.line(fig.left, y(value), fig.right, y(value))
@@ -196,7 +195,7 @@ def _trend(fig, top, model, dates, records):
         fig.line(x, y(lo), x, y(hi), color, 5, opacity=0.38)
         if previous:
             fig.line(*previous, x, pos, color, 2.6)
-        fig.dot(x, pos, color, 6 if day == dates[-1] else 4.5)
+        fig.dot(x, pos, color, 6 if day == latest else 4.5)
         previous = x, pos
 
 
@@ -217,15 +216,16 @@ def _pairs(fig, top, pairs, week):
     fig.text(20, top + 35, f"How does API value compare with {model_name(ref)}?", 23, fig.ink, 680)
     end_label = fig.caption(
         top + 63,
-        "Median difference in Standard API value per 1% for people who used both models that week.",
+        f"Median difference in Standard API value per 1% for people using both models the week of {stamp(week, True)}.",
     )
     top = end_label - 63
     edge = max(5, max(abs(v) for row in rows for v in row["ci"]))
     limit = tick_size(edge * 0.6)
-    a, b = -min(limit * 2, 100), limit * 2
+    # Leave space for the equality label even when a large positive ratio sets the scale.
+    a, b = -max(limit / 2, min(limit * 2, 100)), limit * 2
 
     def x(v):
-        left, span = (126, 186) if fig.narrow else (fig.left, 445)
+        left, span = (126, 166) if fig.narrow else (fig.left, 445)
         return left + (v - a) / (b - a) * span
 
     ticks = [0, limit]
@@ -267,25 +267,27 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
         fig.width - 20, 30, f"Through {stamp(last + timedelta(days=6), True)} GMT", 16, anchor="end"
     )
     fig.text(20, 72, "Average weighted tokens per 1%", 29, fig.ink, 690)
-    explanation = "Left shows the latest week. Each model has its own scale."
+    explanation = "Each row has its own scale and latest qualifying date."
     if any(len(items) > 1 for items in by_model.values()):
         explanation += " Dashed lines show the mean across weeks."
     top = fig.caption(101, explanation) + 21
     for model in MODELS:
         if model in by_model:
             _trend(fig, top, model, dates, by_model[model])
-            top += 144
+            top += ROW_HEIGHT
     fig.text(20, top + 17, "Week starting", 14)
     labels = set(range(len(dates)))
     if narrow and len(dates) > 5:
         labels = {0, (len(dates) - 1) // 2, len(dates) - 1}
     for i in sorted(labels):
         fig.text(fig.x(i, len(dates)), top + 17, stamp(dates[i]), 14, anchor="middle")
-    note = "Each dot is a weekly mean. Each person counts once. Bars show 95% confidence intervals."
+    note = (
+        "Each dot is a weekly mean. Each person counts once. Bars show approximate 95% intervals."
+    )
     if any(len(items) < len(dates) for items in by_model.values()):
         note += f" Gaps mean fewer than {MIN_PAIRS} people."
-    if any(r["week"] == str(last) and r["n"] == r["priced"] for r in rows):
-        note += " API figures price the latest week’s tokens at Standard rates."
+    if any(r["n"] == r["priced"] for r in rows):
+        note += " API values use the same fixed Standard prices."
     y = fig.caption(top + 51, note)
     height = _pairs(fig, y + 23, pairs, last)
     description = (

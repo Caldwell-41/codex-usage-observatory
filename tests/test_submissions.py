@@ -3,6 +3,7 @@ import subprocess
 from contextlib import redirect_stdout
 from copy import deepcopy
 from datetime import date
+from hashlib import sha256
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -120,13 +121,14 @@ class Submissions(TestCase):
         ):
             file = Path(tmp) / "my-week.json"
             file.write_bytes(encode(sample()))
+            checksum = sha256(file.read_bytes()).hexdigest()
             submit(file, {}, False, False)
-            with self.assertRaises(ValueError):
-                submit(file, {}, True, False)
+            with self.assertRaisesRegex(ValueError, "confirm-coverage"):
+                submit(file, {}, True, False, "tester", True, checksum)
             with self.assertRaisesRegex(ValueError, "accept-cc0"):
-                submit(file, {}, True, True, "tester")
+                submit(file, {}, True, True, "tester", False, checksum)
             with self.assertRaisesRegex(ValueError, "account"):
-                submit(file, {}, True, True, None, True)
+                submit(file, {}, True, True, None, True, checksum)
             run.assert_not_called()
 
     def test_preview_checksum_refuses_changed_file_before_network(self):
@@ -141,6 +143,8 @@ class Submissions(TestCase):
             submit(path, {}, False, False)
             checksum = output.getvalue().split("Preview SHA-256: ")[1].splitlines()[0]
             self.assertEqual(len(checksum), 64)
+            with self.assertRaisesRegex(ValueError, "--sha256"):
+                submit(path, {}, True, True, "visitor", True)
             path.write_bytes(encode(sample(amount=300000)))
             with self.assertRaisesRegex(ValueError, "differs from the reviewed"):
                 submit(path, {}, True, True, "visitor", True, checksum)

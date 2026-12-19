@@ -102,7 +102,7 @@ def parser():
     )
     cmd.add_argument("--account", help="GitHub login to verify before uploading")
     cmd.add_argument(
-        "--sha256", help="Refuse a changed file using the SHA-256 printed by the offline preview"
+        "--sha256", help="Required for --publish. Use the SHA-256 from the offline preview."
     )
     cmd.add_argument(
         "--accept-cc0",
@@ -160,13 +160,10 @@ def community(args):
             )
             docs[key] = doc
     if args.json:
-        output = summary(docs)
-        output["private"] = bool(args.personal)
+        output = summary(docs, private=bool(args.personal))
         print(json.dumps(output, allow_nan=False, indent=2, sort_keys=True))
         return
-    output = report(docs)
-    if args.personal:
-        output = "**Private comparison. May include unsubmitted weeks.**\n\n" + output
+    output = report(docs, private=bool(args.personal))
     if args.stdout:
         print(output)
     else:

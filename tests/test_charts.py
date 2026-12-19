@@ -1,6 +1,8 @@
 """Exercise the published view from synthetic accounts and a throwaway Git repository."""
 
+import os
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -9,7 +11,7 @@ from xml.etree import ElementTree as ET
 from test_comparisons import ALL, ASTRA, SOL, W1, W2, W3, W4, week
 from test_submissions import legacy
 
-from usage.charts import model_name
+from usage.charts import model_name, percent
 from usage.community import summary
 from usage.data import encode, participant, path_for
 from usage.gallery import artifacts, public_charts
@@ -63,7 +65,48 @@ class Charts(TestCase):
                     self.assertFalse(list(ET.fromstring(content).iter(SVG + "circle")))
                     self.assertNotIn("Astra", content)
         with self.assertRaisesRegex(ValueError, "Private"):
-            artifacts(dict(summary({}), private=True))
+            artifacts(summary({}, private=True))
+
+    def test_each_headline_dates_its_latest_qualifying_mean_and_median(self):
+        docs = cohort(W1, 10, {ASTRA: 20_000_000, SOL: 40_000_000})
+        docs.update(cohort(W2, 10, {SOL: 50_000_000}))
+        docs[W1, 10, ALL] = week({ASTRA: 130_000_000})
+        docs.update(cohort(W3, 1, {ASTRA: 999_000_000}))
+        files = artifacts(summary(docs, 500))
+        page = files["README.md"]
+        self.assertIn("Median weighted tokens per 1%", page)
+        self.assertIn("3,000,000 (", page)
+        self.assertIn("2,000,000 (", page)
+        self.assertIn("21 Dec 2025", page)
+        for name, content in files.items():
+            if not name.endswith(".svg"):
+                continue
+            fig = ET.fromstring(content)
+            labels = [node.text for node in fig.iter(SVG + "text")]
+            astra = labels[labels.index("Astra 6.3") : labels.index("Sol 6.2")]
+            self.assertIn("3M", astra)
+            self.assertIn("Median 2M", astra)
+            self.assertIn("1 Dec 2025", astra)
+            self.assertIn("8 Dec 2025", labels[labels.index("Sol 6.2") :])
+            self.assertNotIn("99.9M", labels)
+            self.assertEqual(len(list(fig.iter(SVG + "circle"))), 3)
+
+    def test_gallery_reports_a_two_week_change_without_a_prior_weekly_signal(self):
+        docs = {}
+        for day, amount in ((W1, 100000), (W2, 91000), (W3, 82810)):
+            docs.update(cohort(day, 10, {ASTRA: amount}))
+        page = artifacts(summary(docs, 500))["README.md"]
+        self.assertIn("Two-week signal", page)
+        self.assertIn("-17.2%", page)
+        self.assertNotIn("Repeated", page)
+
+    def test_extreme_differences_are_readable_in_the_pair_chart(self):
+        self.assertEqual(percent(200000), "+200k%")
+        docs = cohort(W1, 12, {ASTRA: 100000, SOL: 800_400_000})
+        fig = ET.fromstring(artifacts(summary(docs, 300))["community-narrow-light.svg"])
+        labels = [el.text for el in fig.iter(SVG + "text")]
+        self.assertIn("Equal", labels)
+        self.assertIn("+200k%", labels)
 
     def test_all_eight_models_render_and_each_pair_has_a_table_row(self):
         amounts = {m: (index + 1) * 1_000_000 for index, m in enumerate(MODELS)}
@@ -95,7 +138,8 @@ class Charts(TestCase):
         self.assertNotIn("Equal", main)
         self.assertIn("| 9 | — |", files["README.md"])
         other = files["community-prolite-weekly-light.svg"]
-        self.assertIn("No estimate", other)
+        self.assertIn("1 Dec 2025", other)
+        self.assertIn("11 people", other)
         self.assertNotIn("Sol", other)
 
     def test_public_generation_uses_only_clean_committed_cc0_history_and_checks_staleness(self):
@@ -133,7 +177,26 @@ class Charts(TestCase):
             self.assertNotIn("Astra", content)
             self.assertNotIn(participant(1), content)
             self.assertNotIn("spans", content)
+            # Run the CLI against this repository, using the real modules as its library.
+            source = Path(__file__).resolve().parents[1]
+            (root / "observatory.py").write_bytes((source / "observatory.py").read_bytes())
+            env = {**os.environ, "PYTHONPATH": str(source)}
+            cli = [sys.executable, "observatory.py", "charts", "--check"]
+            subprocess.run(cli, cwd=root, env=env, check=True, capture_output=True)
+            edited = gallery / "community-light.svg"
+            original = edited.read_bytes()
+            edited.write_bytes(original + b"<!-- stale -->")
+            result = subprocess.run(cli, cwd=root, env=env, capture_output=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(b"out of date", result.stderr)
+            self.assertEqual(edited.read_bytes(), original + b"<!-- stale -->")
+            edited.write_bytes(original)
+            git("update-index", "--skip-worktree", str(path))
             path.write_bytes(encode(week({SOL: 500000}, W2)))
+            self.assertFalse(git("diff", "--name-only", "HEAD", "--", "submissions"))
+            with self.assertRaisesRegex(ValueError, "clean, committed"):
+                public_charts(root)
+            git("update-index", "--no-skip-worktree", str(path))
             with self.assertRaisesRegex(ValueError, "clean, committed"):
                 public_charts(root)
             git("restore", "submissions")

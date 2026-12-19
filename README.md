@@ -10,7 +10,7 @@ This is an independent project. OpenAI's included subscription formula is unknow
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
   <source media="(max-width: 580px)" srcset="media/community-narrow-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="media/community-dark.svg">
-  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Each weekly point needs at least 10 qualifying contributors.">
+  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Each weekly average needs at least 10 qualifying contributors.">
 </picture>
 
 [All charts and exact values](media/README.md) · [Compare models and weeks](#compare-models-and-weeks) · [Contribute a week](#contribute-one-week)
@@ -44,6 +44,8 @@ python3 observatory.py analyse --model gpt-6.2-sol --days 21
 
 ### Read the results
 
+**One percentage point means 1% of a limit.** Codex records the percentage used in `used_percent`. A move from 34% to 37% uses three points. If those three points covered 4.2 million tokens, that works out to 1.4 million tokens per 1%. We add the increases within each allowance, so the total can exceed 100 after a reset.
+
 - **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
 - **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
 - **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
@@ -71,7 +73,7 @@ Old single-model exports can only cover their original model. For `all`, export 
 
 ## Privacy at a glance
 
-**A contribution is public and identifiable.** Sharing is optional. There is no collection server, telemetry or background uploader.
+**A contribution is public and identifiable.** Sharing is optional. There is no collection server, telemetry or background uploader. The minimum sample size for a graph provides no anonymity. Even submissions too small for a graph are public once uploaded.
 
 | Step | What happens |
 |---|---|
@@ -104,7 +106,7 @@ python3 observatory.py submit "PATH_TO_CANDIDATE"
 
 3. **Only if you want to publish**, read the [data terms](DATA-LICENSE). You must have the right to share these numbers and agree to release them under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Anyone can reuse them, including commercially, without attribution. Stop here if unsure.
 
-4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. With `--sha256`, the tool stops if the file has changed. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
+4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. Publishing requires that checksum. A missing or mismatched checksum stops the command before it contacts GitHub. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
 
 ```sh
 gh auth login --hostname github.com
@@ -127,9 +129,11 @@ For a private report only, ask the agent to stop after analysis. For a single mo
 
 ## Compare models and weeks
 
-Each dot shows the **average weighted tokens per 1%** that week. M means million. Each person counts once, regardless of how much they used. Each model has its own vertical scale. The dashed line shows the average of the weekly means on that row.
+Each dot shows the **average weighted tokens per 1%** that week. M means million. Each person counts once, regardless of how much they used. Each model has its own vertical scale. The dashed line averages the weekly means on that row. The date beside the mean and median tells you the latest week with enough people for that model.
 
-The people contributing can change from week to week. To check for a real shift, the [trend analysis](METHODS.md#when-to-call-a-change-meaningful) compares the same people using the same model, plan and limit. A signal needs at least 10 matched people, a median change of at least 10% and two statistical checks. We check again the following week to see whether it lasted.
+To count towards a dot, someone must use at least 20 percentage points across at least two days on that model, plan and limit. Each dot needs ten qualifying people. An unusually high rate can pull the mean above the median. The bars show approximate 95% intervals, which can be too narrow with small or uneven samples.
+
+The [trend analysis](METHODS.md#when-to-call-a-change-meaningful) compares the same people over one and two weeks. A signal needs at least ten matched people, a median change of at least 10% and two statistical checks. Two 9% drops compound to a 17.2% drop, so a two-week signal can appear without a one-week signal. We also check whether a one-week signal held up the following week.
 
 **Does 1% buy the same value across models?** We calculate what the tokens would have cost at [fixed Standard API prices](METHODS.md#how-we-compare-api-value). We compare people who used both models in the same week and repeat the calculation using short-request prices throughout. This tests how much long requests affect the result. The subscription formula remains unknown.
 

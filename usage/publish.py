@@ -109,6 +109,11 @@ def publish(raw, existing, login, request=api):
 
 
 def submit(path, existing, publish_now, coverage, login=None, accept_cc0=False, expected_sha=None):
+    if publish_now:
+        require(
+            expected_sha,
+            "Preview the file with submit FILE, then provide its --sha256 value to publish.",
+        )
     require(path.is_file() and not path.is_symlink(), "Expected a regular prepared file")
     with path.open("rb") as f:
         raw = f.read(MAX_BYTES + 1)

@@ -14,7 +14,7 @@ from .charts import (
     stamp,
     waiting,
 )
-from .community import MIN_PAIRS, summary
+from .community import MIN_PAIRS, quantity, summary, two_week_result
 from .data import DAYS, history, require
 from .stats import group
 
@@ -48,20 +48,20 @@ def _delta(item):
 def _estimates(rows, pairs):
     lines = [
         "<details>",
-        "<summary>Weekly estimates and 95% intervals</summary>",
+        "<summary>Weekly estimates, changes and approximate 95% intervals</summary>",
         "",
-        "| Week | Model | People | Mean weighted tokens per 1% | Priced | Mean API value per 1% |",
-        "|---|---|---:|---:|---:|---:|",
+        "| Week | Model | People | Mean weighted tokens per 1% | Median weighted tokens per 1% | Priced | Mean API value per 1% |",
+        "|---|---|---:|---:|---:|---:|---:|",
     ]
-    for row in sorted(rows, key=lambda r: (r["week"], r["model"]), reverse=True):
-        lo, hi = row["mean_ci"]
-        tokens = f"{row['mean']:,.0f} ({lo:,.0f} to {hi:,.0f})"
+    rows = sorted(rows, key=lambda r: (r["week"], r["model"]), reverse=True)
+    for row in rows:
         price = "—"
         if row["priced"] >= MIN_PAIRS:
             low, high = row["api_mean_ci"]
             price = f"{dollars(row['api_mean'])} ({dollars(low)} to {dollars(high)})"
         lines.append(
-            f"| {row['week']} | {model_name(row['model'])} | {row['n']} | {tokens} | {row['priced']} | {price} |"
+            f"| {row['week']} | {model_name(row['model'])} | {row['n']} | "
+            f"{quantity(row, 'mean')} | {quantity(row, 'median')} | {row['priced']} | {price} |"
         )
     matched = [row for row in rows if row["paired"] >= MIN_PAIRS]
     if matched:
@@ -74,19 +74,37 @@ def _estimates(rows, pairs):
                 "|---|---|---:|---:|---:|---|",
             ]
         )
-        for row in sorted(matched, key=lambda r: (r["week"], r["model"]), reverse=True):
+        for row in matched:
             result = "Signal" if row["flag"] else "No signal"
-            if row.get("follow_up", {}).get("confirmed"):
-                result += ". Prior shift repeated"
             lines.append(
                 f"| {row['week']} | {model_name(row['model'])} | {row['paired']} | "
                 f"{_delta(row)} | {row['adjusted']:.4g} | {result} |"
+            )
+    checks = [r for r in matched if "follow_up" in r]
+    if checks:
+        lines.extend(
+            [
+                "",
+                (
+                    "Two-week changes compare the first and last of three weeks for the same people. "
+                    "Smaller weekly moves can add up to a signal."
+                ),
+                "",
+                "| Start week | End week | Model | Matched | Median change | Adjusted p | Result |",
+                "|---|---|---|---:|---:|---:|---|",
+            ]
+        )
+        for row in checks:
+            follow = row["follow_up"]
+            lines.append(
+                f"| {follow['week']} | {row['week']} | {model_name(row['model'])} | "
+                f"{follow['paired']} | {_delta(follow)} | {follow['adjusted']:.4g} | {two_week_result(follow)} |"
             )
     if pairs:
         lines.extend(
             [
                 "",
-                "Latest week, matching people who used both models.",
+                f"API value for people who used both models in the week of {pairs[0]['week']}.",
                 "",
                 "| Model | Reference | People | Median API difference | At short rates only | Adjusted p |",
                 "|---|---|---:|---:|---:|---:|",
@@ -102,46 +120,67 @@ def _estimates(rows, pairs):
 
 def artifacts(data):
     """Only the public entry point supplies data. Build every file before writing any."""
-    require(not data.get("private"), "Private comparisons cannot be used in the public gallery.")
+    require(
+        data.get("private") is False, "Private comparisons cannot be used in the public gallery."
+    )
     files = {}
     index = [MARKER, "", "# Community charts", ""]
-    through = data["through_week"]
-    start = ""
-    if through:
-        last = date.fromisoformat(through)
-        start = str(last - (WEEKS - 1) * DAYS)
+    qualified = [r for r in data["weekly"] if r["n"] >= MIN_PAIRS]
+    if data["through_week"]:
+        received = date.fromisoformat(data["through_week"]) + timedelta(days=6)
         index += [
-            f"Data through {stamp(last + timedelta(days=6), True)} GMT. Each chart shows up to {WEEKS} calendar weeks.",
+            f"Submissions through {stamp(received, True)} GMT. Method `{data['method']}`.",
             "",
         ]
-    visible = [r for r in data["weekly"] if r["n"] >= MIN_PAIRS and r["week"] >= start]
-    scopes = group(visible, lambda r: (r["plan"], r["meter"]))
-    if not scopes:
-        _variants(
-            files, "community", waiting, prior=any(r["n"] >= MIN_PAIRS for r in data["weekly"])
-        )
+    if not qualified:
+        _variants(files, "community", waiting)
         index += [
             "No week in the reporting period meets the coverage threshold.",
             "",
-            "A chart needs at least 10 people using the same model, plan and limit in the same week. Each person needs at least 20 percentage points across two days.",
+            (
+                f"A chart needs at least {MIN_PAIRS} people using the same model, plan and limit in the same week. "
+                "Each person needs at least 20 percentage points across two days."
+            ),
             "",
         ]
     else:
+        through = max(r["week"] for r in qualified)
+        last = date.fromisoformat(through)
+        start = str(last - (WEEKS - 1) * DAYS)
+        scopes = group(
+            [r for r in qualified if r["week"] >= start], lambda r: (r["plan"], r["meter"])
+        )
+        if through != data["through_week"]:
+            index += [
+                f"The latest qualifying week started {stamp(last, True)}. Newer weeks have too few contributors.",
+                "",
+            ]
         index += [
-            "Each point is the average of individual weighted token rates. Each person counts once. "
-            "A dashed line averages the weekly means shown for that model. A missing week breaks the line. "
-            "The [paired tests](../METHODS.md#when-to-call-a-change-meaningful) check for changes among returning contributors.",
+            (
+                f"Each dot averages tokens per 1% across people in one week. We show up to {WEEKS} weeks. Each person counts once. "
+                "A dashed line averages the weekly means shown for that model. A missing week breaks the line. "
+                "The [paired tests](../METHODS.md#when-to-call-a-change-meaningful) check for changes among returning contributors."
+            ),
             "",
-            f"API values use the [fixed Standard prices from {data['api_prices']}](../METHODS.md#how-we-compare-api-value). "
-            "The headline shows dollars only when the entire weekly sample can be priced. The tables show how many people could be priced, plus every qualifying model pair. "
-            "We need 10 people for each estimate. A dash means coverage fell short.",
+            (
+                "Each row labels its most recent qualifying week. Compare the mean with the median to spot the effect of extreme values. "
+                "The 95% bootstrap intervals are approximate and can be too narrow for small or uneven samples."
+            ),
+            "",
+            (
+                f"API values use the [fixed Standard prices from {data['api_prices']}](../METHODS.md#how-we-compare-api-value). "
+                "The headline shows dollars only when the entire weekly sample can be priced. The tables show how many people could be priced, plus every qualifying model pair. "
+                f"We need {MIN_PAIRS} people for each estimate. A dash means coverage fell short."
+            ),
             "",
         ]
+
+        latest = {key: max(r["week"] for r in rows) for key, rows in scopes.items()}
 
         def priority(key):
             plan, meter = key
             return (
-                not any(r["week"] == through for r in scopes[key]),
+                latest[key] != through,
                 meter != "weekly",
                 plan != "prolite",
                 plan,
@@ -156,10 +195,19 @@ def artifacts(data):
                 for r in data["comparisons"]
                 if r["plan"] == plan
                 and r["meter"] == meter
-                and r["week"] == through
+                and r["week"] == latest[key]
                 and r["paired"] >= MIN_PAIRS
             ]
-            _variants(files, name, render, plan, meter, scopes[key], pairs, last)
+            _variants(
+                files,
+                name,
+                render,
+                plan,
+                meter,
+                scopes[key],
+                pairs,
+                date.fromisoformat(latest[key]),
+            )
             index += ["## " + title, ""] + _picture(name, title) + [""]
             index += _estimates(scopes[key], pairs)
     index += [
@@ -182,8 +230,11 @@ def public_charts(root: Path, check=False):
     except (FileNotFoundError, subprocess.CalledProcessError):
         raise ValueError("Use a Git clone to generate public charts.") from None
     require(Path(top).resolve() == root.resolve(), "Run charts in the Observatory checkout.")
+    tracked = git("ls-files", "-v", "-z", "--", "submissions").split(b"\0")
     require(
         not (root / "submissions").is_symlink()
+        # Git diff can hide local edits to skip-worktree or assume-unchanged paths.
+        and all(entry.startswith(b"H ") for entry in tracked if entry)
         and not git("diff", "--name-only", "HEAD", "--", "submissions")
         and not git("ls-files", "--others", "--", "submissions"),
         "Public charts require a clean, committed submissions directory.",
