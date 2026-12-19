@@ -1,0 +1,42 @@
+name: Observatory
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out the trusted base
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      - name: Check a proposed measurement with base-branch code
+        if: github.event_name == 'pull_request'
+        id: gate
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD_COMMIT: ${{ github.sha }}
+          AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --no-tags --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "refs/pull/${PR_NUMBER}/merge"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_COMMIT"
+          python3 -m usage.gate
+      - name: Check out code changes for tests
+        if: steps.gate.outputs.kind == 'code'
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Run tests and validate existing measurements
+        run: |
+          python3 -m unittest discover -s tests -v
+          python3 observatory.py community --stdout

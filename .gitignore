@@ -1,0 +1,17 @@
+*
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/METHODS.md
+!/observatory.py
+!/usage/
+!/usage/*.py
+!/tests/
+!/tests/test_*.py
+!/.github/
+!/.github/CODEOWNERS
+!/.github/workflows/
+!/.github/workflows/checks.yml
+!/submissions/
+!/submissions/*/
+!/submissions/*/*.json

@@ -1,0 +1,199 @@
+import base64
+import subprocess
+from contextlib import redirect_stdout
+from copy import deepcopy
+from datetime import date
+from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from usage.collect import timestamp
+from usage.community import adjust, analyse, report
+from usage.data import (
+    check_addition,
+    encode,
+    packet,
+    participant,
+    public_path,
+    validate,
+)
+from usage.gate import verify
+from usage.meter import Bucket
+from usage.publish import UPSTREAM, publish, submit
+
+W1 = "2025-12-01"
+W2 = "2025-12-08"
+
+
+def sample(week=W1, amount=100000):
+    t = timestamp(week)
+    rows = [
+        Bucket("plus", "weekly", 42, t + day * 86400, 10 * day, 10 * day + 10, 2, amount, 0, 0)
+        for day in (0, 1)
+    ]
+    return packet(rows, date.fromisoformat(week))
+
+
+class Submissions(TestCase):
+    def test_minimal_payload_and_owner_namespace(self):
+        doc = sample()
+        raw = encode(doc)
+        path = public_path(W1, 32)
+        self.assertEqual(check_addition(path, raw, 32, {}), doc)
+        self.assertNotIn(b"2025-12-02", raw)
+        self.assertNotIn(b"42", raw)
+        with self.assertRaises(ValueError):
+            check_addition(path, raw, 33, {})
+        with self.assertRaises(ValueError):
+            check_addition(path, raw, 32, {(W1, participant(32)): sample(amount=99)})
+        with self.assertRaises(ValueError):
+            check_addition(path, raw, 32, {(W2, participant(91)): sample(W2)})
+
+    def test_reject_extra_fields_gaps_and_wrong_types(self):
+        doc = sample()
+        for key, value in [
+            ("prompt", "private"),
+            ("calls", True),
+            ("uncached", 1.5),
+            ("start", 9),
+            ("day", 7),
+            ("end", 101),
+            ("output", -1),
+            ("window", 3),
+            ("plan", {}),
+            ("meter", "other"),
+            ("calls", 0),
+        ]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                bad = deepcopy(doc)
+                bad["spans"][1][key] = value
+                validate(encode(bad))
+        for bad in [
+            dict(doc, note="private"),
+            dict(doc, schema=True),
+            dict(doc, week="2025-12-02"),
+            dict(doc, week="2999-12-01"),
+            dict(doc, speed="fast"),
+        ]:
+            with self.assertRaises(ValueError):
+                validate(encode(bad))
+        with self.assertRaises(ValueError):
+            validate(encode(doc).replace(b'"schema": 1', b'"schema": 1, "schema": 1'))
+
+    def test_local_preview_does_not_make_requests(self):
+        with (
+            TemporaryDirectory() as tmp,
+            patch("usage.publish.subprocess.run") as run,
+            redirect_stdout(StringIO()),
+        ):
+            file = Path(tmp) / "my-week.json"
+            file.write_bytes(encode(sample()))
+            submit(file, {}, False, False)
+            with self.assertRaises(ValueError):
+                submit(file, {}, True, False)
+            run.assert_not_called()
+
+    def test_publish_uses_one_file_on_a_fork_and_no_local_git_changes(self):
+        calls = []
+
+        def fake(path, data=None, missing=False):
+            calls.append((path, data))
+            if path == "user":
+                return {"login": "tester", "id": 44}
+            if "/contents/" in path and missing:
+                return None
+            if path == "repos/tester/codex-usage-observatory":
+                if len(calls) == 3:
+                    return None
+                return {"parent": {"full_name": UPSTREAM}}
+            if path.endswith("/main"):
+                return {"object": {"sha": "b" * 40}}
+            if path.endswith("/pulls"):
+                return {"html_url": "https://example.org/pr"}
+            return {}
+
+        raw = encode(sample())
+        with redirect_stdout(StringIO()):
+            self.assertEqual(publish(raw, {}, fake), "https://example.org/pr")
+        uploads = [(p, d) for p, d in calls if d and "content" in d]
+        self.assertEqual(len(uploads), 1)
+        path, content = uploads[0]
+        self.assertEqual(
+            path, "repos/tester/codex-usage-observatory/contents/" + public_path(W1, 44)
+        )
+        self.assertEqual(base64.b64decode(content["content"]), raw)
+        self.assertEqual(calls[-1][1]["head"], "tester:" + content["branch"])
+        self.assertEqual(calls[-1][1]["base"], "main")
+
+    def test_actual_git_diff_gate_rejects_mixed_pr_and_unauthorised_paths(self):
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            root = Path(tmp)
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.invalid")
+            git("config", "user.name", "Synthetic")
+            git("config", "commit.gpgsign", "false")
+            git("commit", "-q", "--allow-empty", "-m", "base")
+            base = git("rev-parse", "HEAD").strip().decode()
+            # A second temporary directory represents CI's trusted base checkout.
+            trusted = root / "trusted"
+            trusted.mkdir()
+            path = root / public_path(W1, 32)
+            path.parent.mkdir(parents=True)
+            path.write_bytes(encode(sample()))
+            git("add", "submissions")
+            git("commit", "-qm", "measurements")
+            self.assertEqual(verify(base, "HEAD", 32, trusted, git), "data")
+            with self.assertRaises(ValueError):
+                verify(base, "HEAD", 33, trusted, git)
+            (root / "script.py").write_text("raise RuntimeError()")
+            git("add", "script.py")
+            git("commit", "-qm", "mixed")
+            with self.assertRaises(ValueError):
+                verify(base, "HEAD", 32, trusted, git)
+
+
+class Community(TestCase):
+    def test_paired_signal_and_single_heavy_user(self):
+        docs = {}
+        for person in range(11):
+            docs[W1, person] = sample(W1, 100000 + person)
+            docs[W2, person] = sample(W2, 80000 + person if person else 15000000)
+        docs[W2, 99] = sample(W2, 5000000)
+        rows, thin = analyse(docs, 500)
+        self.assertEqual(thin, 0)
+        last = rows[-1]
+        self.assertEqual((last["paired"], last["n"]), (11, 12))
+        self.assertAlmostEqual(last["change"], -20, places=2)
+        self.assertTrue(last["flag"])
+        self.assertIn("Signal", report(docs))
+
+    def test_thin_and_small_effect_are_exploratory(self):
+        docs = {}
+        for person in range(10):
+            docs[W1, person] = sample(W1, 100000 + person)
+            docs[W2, person] = sample(W2, 98000 + person)
+        rows, _ = analyse(docs, 500)
+        self.assertFalse(rows[-1]["flag"])
+        docs[W1, 0]["spans"].pop()
+        rows, thin = analyse(docs, 500)
+        self.assertEqual(thin, 1)
+        self.assertEqual(rows[-1]["paired"], 9)
+        self.assertNotIn("ci", rows[-1])
+
+    def test_multiplicity_and_interval_crossing(self):
+        tests = [
+            dict(p=0.02, change=12, ci=(4, 22)),
+            dict(p=0.03, change=14, ci=(6, 16)),
+            dict(p=0.04, change=15, ci=(11, 19)),
+        ]
+        adjust(tests)
+        self.assertTrue(all(not r["flag"] for r in tests))
+        t = dict(p=0.001, change=-11, ci=(-15, 1))
+        adjust([t])
+        self.assertFalse(t["flag"])
