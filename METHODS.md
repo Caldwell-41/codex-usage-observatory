@@ -13,7 +13,7 @@ Each percentage point is an increase on one account-wide meter. Divide eligible 
 | GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6.1 Terra | 1 | 0.05 | 5 |
 | GPT-6 Astra, GPT-6 Sol, GPT-6 Luna | 1 | 0.10 | 5 |
 
-These weights are an approximation. Purchased credits, API prices and the included allowance can follow different rules. An equivalent token for one model need not have the same dollar value as one for another. Neither the collector nor the community report estimates a cross-model subscription price.
+These weights are an approximation. Purchased credits, API prices and the included allowance can follow different rules. An equivalent token for one model need not have the same dollar value as one for another.
 
 ### Request size and speed
 
@@ -24,6 +24,29 @@ Use the exact `turn_context.model`. Read `service_tier` from the turn context an
 - Store `default` and `standard` as `standard`. Preserve `priority`, `fast`, `ultrafast` and `flex` separately. These nonstandard tiers stay out of the Standard rate.
 - Store absent speed as `unrecorded`. Personal reports provisionally count it as Standard. Require confirmation before public release. Unknown speed labels and unregistered models have no public token records.
 - Inspect registered-model counts and the unregistered count in the local checks. Never copy an arbitrary log label into an export or filename.
+
+## How we compare API value
+
+The question is whether 1% of a given allowance buys the same dollar value of work on different models. We price the measured text tokens at a fixed set of Standard API list prices. The result is a **hypothetical API cost in USD**, separate from the subscription bill and purchased credits. Tool charges, regional uplifts, discounts and nonstandard tiers are outside the comparison.
+
+The [reference snapshot](usage/pricing.py) is dated 19 December 2026. Rates are US dollars per million tokens, in the order **uncached input / cached input / output**.
+
+| Model | Short | Long |
+|---|---:|---:|
+| Astra 6.3 and [6.2](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | 8 / 0.40 / 40 | 16 / 0.80 / 60 |
+| Sol 6.2 and [6.1](https://developers.openai.com/api/docs/models/gpt-6.1-sol) | 2 / 0.10 / 10 | 4 / 0.20 / 15 |
+| Terra 6.1 | 1 / 0.05 / 5 | 2 / 0.10 / 7.50 |
+| [Astra 6](https://developers.openai.com/api/docs/models/gpt-6-astra) | 10 / 1 / 50 | 20 / 2 / 75 |
+| [Sol 6](https://developers.openai.com/api/docs/models/gpt-6-sol) | 2 / 0.20 / 10 | 4 / 0.40 / 15 |
+| Luna 6 | 0.10 / 0.01 / 0.50 | 0.20 / 0.02 / 0.75 |
+
+The [Standard API table](https://developers.openai.com/api/docs/pricing/) covers Astra 6.3, Sol 6.2, Terra 6.1 and Luna 6. Model links above cover the other versions. Apply the rate for the recorded request size to the entire request, including output. Sum the costs of isolated activity for one account, model, plan, meter and GMT week, then divide by the matching percentage points. Reprice the same activity at short rates as a sensitivity check. This separates the effect of long API requests from a change in the measured allowance.
+
+If a size band or a price is unknown, omit that account’s whole model, plan, meter and week from **both** dollar figures. Otherwise the denominator could include work missing from the numerator. Keep its usable token measurements. The report gives separate contributor counts for token rates and priced rates.
+
+Compare every model pair used by the same accounts on the same plan, meter and week. The first model in registry order is the reference. For each matched account calculate `100 × (other USD per point / reference USD per point − 1)`. Take the median of those differences, giving each account one vote. A result of +15% means the other model bought 15% more API value per point for the median pair. Comparing separate group averages can give a different answer. An interval spanning zero cannot establish equal pricing.
+
+Keep the reference fixed across all observation dates, including historical data. When prices or supported models change, add a new dated snapshot, retain the old one and reprice the full history before comparing dates. Never splice together two snapshots. A new token band that cannot be reconstructed requires a new measurement version.
 
 ## From events to measurements
 
@@ -69,18 +92,21 @@ There are no precise event times, session keys, machine names or open text field
 
 1. Confirm the exact model ID in a Codex catalogue or turn. Verify token subsets, meter cadence, settings and tier semantics. Use only safe lowercase IDs containing letters, digits, hyphens and single dots. Never infer a model from a family prefix.
 2. Add reviewed integer weights to `MODELS` in [usage/models.py](usage/models.py), cite the source here and update the README. The all-model collector uses the registry. Keep published weights, `V1_MODEL` and `V2_MODELS` fixed. A revision to a weighting or measurement definition requires a version and comparability note.
-3. Exercise exact and all-model selection, a switch within a session, private round trips, mixed spans, model isolation and old fixtures. Change `DEFAULT_MODEL` only by an explicit decision. A model change starts a separate series.
+3. Add a reviewed [price snapshot](usage/pricing.py), or explicitly leave the new model unpriced until verified. Append new model IDs to preserve the order of existing reference pairs.
+4. Exercise exact and all-model selection, a switch within a session, private round trips, mixed spans, model isolation and old fixtures. Change `DEFAULT_MODEL` only by an explicit decision. A model change starts a separate series.
 
 ## When to call a change meaningful
 
-Version 3 retains the original screening thresholds for isolated activity. They are not a guarantee of statistical power.
+The `community-v1` analysis uses the same v3 measurements and coverage thresholds as before. `python3 observatory.py community --json` prints the analysis version, price snapshot, coverage counts, weekly estimates and model comparisons without participant keys. The JSON field `median` is the weekly weighted token median. `mean` is the arithmetic mean of the individual weighted token rates. Prices are USD per point and changes are in percent. With `--personal` the output is private.
 
-1. Use completed GMT calendar weeks. Within the same model, plan and meter require at least 20 observed points across two or more days with movement in **each** week. At 20 points, one point is 5% of the denominator. Multiple gaps can increase the error. Smaller records are labelled thin and excluded from trend estimates.
-2. Show the weekly median, then separately compare only people present in both adjacent weeks. For each, compute 100 × (new rate / previous rate − 1). Use the median of those paired changes. A prolific contributor has one vote, just like everyone else. A negative result means fewer weighted tokens per point.
-3. Require at least 10 pairs. Resample the paired changes by person 20,000 times to form a pointwise 95% interval for the median. Also run a two-sided exact sign test on the nonzero changes. Apply Holm's correction across eligible model, plan, meter and week comparisons in the current report.
-4. Flag a **signal** when the absolute median change is at least 10%, the interval excludes zero and the adjusted p-value is at most 0.05. Ten percent is a practical threshold chosen for this project. The interval need not lie entirely beyond 10%. Require confirmation in fresh data before describing a change as sustained.
+1. **Coverage.** Require at least 20 isolated percentage points across two days with meter movement for each account, model, plan, meter and completed GMT week. At 20 points a single point is 5% of the denominator. Several gaps can make the error larger. Exclude thinner records from community estimates.
+2. **Levels.** Compute one rate per account before averaging. A person who used 80 points has the same influence on the mean as someone who used 20. Report the median as a check on unusually large observations. The people present can change each week.
+3. **Changes.** Compare each person with themselves across adjacent weeks on the same model, plan and meter. Report the median of `100 × (new weighted rate / old weighted rate − 1)`. Negative means fewer weighted tokens per point. Also compare directly with the first week with 10 eligible v3 accounts for each series. That baseline can move when earlier data is contributed. The baseline comparison is descriptive and can span missing weeks. A gap never counts as an adjacent week.
+4. **Intervals.** Require 10 people for a weekly interval or 10 matched people for a paired interval. Resample accounts with replacement 20,000 times and use the 2.5th and 97.5th percentiles of the corresponding mean or median. Keep each person's paired change intact. These pointwise 95% intervals describe variation across contributors. They cannot recover timing errors in their logs. The calculation uses a fixed seed by sample size. For medians, the same middle ranks of resampled sorted observations can be reused across series. This changes the simulation draws from the original report.
+5. **Signals.** Require a median paired difference of at least 10% in either direction, a 95% interval excluding zero and a two-sided exact sign test with Holm-adjusted p ≤ 0.05. The sign test drops ties. Apply Holm separately to two families across the report. The first contains all eligible adjacent and follow-up time comparisons. The second contains all eligible model pairs at the reference API rates. Short-rate and baseline comparisons are descriptive. The 10% cutoff is a practical choice. A signal can have an interval that extends inside ±10%.
+6. **Confirmation.** For a signal between weeks A and B, wait for week C immediately afterwards. Compare C with A for at least 10 contributors present in all three weeks under compatible collectors. The original change in that returning group must still reach 10% in the same direction. C versus A must pass all signal criteria in that direction. Calculate all eligible follow-ups before adjusting p-values, even when B showed no signal. This tests whether the shift persisted without requiring a second drop or rise. The follow-up reuses people and the starting week, so the evidence is still correlated.
 
-A changing contributor mix can move the weekly median without a paired signal. Contributors are volunteers, accounts need not correspond to independent people, and repeated monitoring across future reports adds opportunities for false alarms. The correction applies within a single report. The procedure cannot identify a change to a provider's policy or distinguish it from a correlated change in workloads or data collection.
+Volunteer accounts may share workloads or belong to the same person. Repeated monitoring and late data can change both the estimates and the number of tests. A signal cannot identify a provider's policy or rule out a change in workloads, coverage or collection.
 
 ## Maintainer review
 

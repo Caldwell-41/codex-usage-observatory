@@ -10,7 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from usage.collect import collect, save_private, stamp, timestamp
-from usage.community import report
+from usage.community import report, summary
 from usage.data import (
     DAYS,
     MAX_BYTES,
@@ -114,6 +114,7 @@ def parser():
         "community", help="Compare accepted measurements by plan and calendar week"
     )
     cmd.add_argument("--stdout", action="store_true", help="Print only")
+    cmd.add_argument("--json", action="store_true", help="Print aggregate JSON and write no files")
     cmd.add_argument("--out", type=Path, default=PRIVATE)
     cmd.add_argument(
         "--personal",
@@ -155,7 +156,14 @@ def community(args):
                 all(marker != digest(prev) for prev in docs.values()), "Duplicate personal data"
             )
             docs[key] = doc
+    if args.json:
+        output = summary(docs)
+        output["private"] = bool(args.personal)
+        print(json.dumps(output, allow_nan=False, indent=2, sort_keys=True))
+        return
     output = report(docs)
+    if args.personal:
+        output = "**Private comparison. May include unsubmitted weeks.**\n\n" + output
     if args.stdout:
         print(output)
     else:
