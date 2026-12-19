@@ -48,11 +48,13 @@ class ModelTests(TestCase):
             self.assertIsNone(data)
             if endpoint == "user":
                 return {"login": "tester", "id": 5}
-            if endpoint.endswith(path_for(legacy(2, OTHER), 5)):
-                return {"sha": "abc"}
+            if endpoint.endswith("/heads/main"):
+                return {"object": {"sha": "abc"}}
+            if "/git/trees/" in endpoint:
+                return {"truncated": False, "tree": [{"path": path_for(legacy(2, OTHER), 5)}]}
             return None
 
-        with self.assertRaisesRegex(ValueError, "already exist upstream"):
+        with self.assertRaisesRegex(ValueError, "Refresh and prepare"):
             publish(encode(sample()), {}, "tester", fake)
 
     def test_selected_id_drives_collection_export_and_public_payload(self):
@@ -72,7 +74,7 @@ class ModelTests(TestCase):
             rows, _ = measure(imported, T, T + 900)
             doc = validate(encode(packet(rows, date(2025, 10, 6))))
             self.assertEqual(doc["spans"][0]["activity"][0]["model"], OTHER)
-            self.assertEqual(doc["schema"], 3)
+            self.assertEqual(doc["schema"], 4)
             for private in (
                 "sensitive-session",
                 "PRIVATE",
@@ -138,14 +140,14 @@ class ModelTests(TestCase):
             for item in (a, b):
                 path = root / path_for(item, 32)
                 path.parent.mkdir(parents=True, exist_ok=True)
-                with self.assertRaisesRegex(ValueError, "require v3"):
+                with self.assertRaisesRegex(ValueError, "require v4"):
                     check_addition(path_for(item, 32), encode(item), 32, history(root))
                 path.write_bytes(encode(item))
             index = history(root)
             self.assertEqual(len(index), 2)
             self.assertIn(V1_MODEL, report(index))
             self.assertIn(OTHER, report(index))
-            # A single v3 file cannot overlap any legacy week for this contributor.
+            # A single v4 file cannot overlap any legacy week for this contributor.
             replacement = sample(amount=800000)
             with self.assertRaisesRegex(ValueError, "Already submitted"):
                 check_addition(path_for(replacement, 32), encode(replacement), 32, index)

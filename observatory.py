@@ -13,24 +13,28 @@ from usage import REPORT_FOOTER
 from usage.collect import collect, save_private, stamp, timestamp
 from usage.community import report, summary
 from usage.data import (
-    DAYS,
+    DAY,
+    WEEK,
+    MAX_DAYS,
     MAX_BYTES,
     MAX_SPANS,
     NOTICE,
     TOO_LARGE,
     conflicts,
+    covered,
+    dates,
     digest,
     encode,
     history,
     key_for,
-    latest_week,
-    monday,
+    observed_models,
     packet,
     participant,
     read_file,
     require,
     review,
     status,
+    unique_windows,
     validate,
 )
 from usage.gallery import public_charts
@@ -49,7 +53,7 @@ def parser():
     for name, help_text in [
         ("analyse", "Make a private personal report and charts"),
         ("export", "Save private device measurements for a multi-device analysis"),
-        ("prepare", "Preview one completed week for review before sharing"),
+        ("prepare", "Prepare up to 21 completed GMT days for review"),
     ]:
         cmd = commands.add_parser(name, help=help_text)
         cmd.add_argument(
@@ -82,9 +86,11 @@ def parser():
             cmd.add_argument(
                 "--week",
                 type=date.fromisoformat,
-                default=latest_week(),
-                help="Monday in GMT, YYYY-MM-DD",
+                help="Compatibility shortcut for seven days starting on this GMT date",
             )
+            cmd.add_argument("--days", type=int, help="Completed GMT days (default 21, maximum 21)")
+            cmd.add_argument("--end", type=date.fromisoformat, help="Exclusive GMT date (default today)")
+            cmd.add_argument("--github-id", help="Numeric GitHub ID to skip dates in local history")
         else:
             cmd.add_argument("--days", type=int, default=21)
             cmd.add_argument(
@@ -113,11 +119,11 @@ def parser():
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
     cmd = commands.add_parser(
-        "charts", help="Build charts from eligible public v3 submissions or the worked example"
+        "charts", help="Build charts from eligible public submissions or the worked example"
     )
     cmd.add_argument("--check", action="store_true", help="Check the gallery without writing files")
     cmd = commands.add_parser(
-        "community", help="Compare accepted measurements by plan and calendar week"
+        "community", help="Compare accepted measurements by plan and rolling seven-day window"
     )
     cmd.add_argument("--stdout", action="store_true", help="Print only")
     cmd.add_argument("--json", action="store_true", help="Print aggregate JSON and write no files")
@@ -125,7 +131,7 @@ def parser():
     cmd.add_argument(
         "--personal",
         type=Path,
-        help="Also include private completed weeks from this analysis directory",
+        help="Also include private completed days from this analysis directory",
     )
     cmd.add_argument(
         "--github-id",
@@ -145,23 +151,43 @@ def directory(target):
     return target
 
 
+def retain_dates(doc, remaining):
+    """Accepted days take precedence over overlapping private report dates."""
+    first = date.fromisoformat(doc["start"])
+    shift = (remaining[0] - first).days
+    offsets = [(d - first).days for d in remaining]
+    return dict(
+        doc,
+        private_models=observed_models(doc),
+        start=str(remaining[0]),
+        days=[i - shift for i in offsets],
+        spans=[dict(r, day=r["day"] - shift) for r in doc["spans"] if r["day"] in offsets],
+    )
+
+
 def community(args):
     docs = history(ROOT)
     if args.personal:
         require(
-            args.github_id, "Supply --github-id so an accepted personal week is counted only once."
+            args.github_id, "Supply --github-id so an accepted date is counted only once."
         )
         who = participant(args.github_id)
         for path in sorted(args.personal.glob("week-*.json")):
             doc = read_file(path)
+            if conflicts(docs, doc, who):
+                if doc["schema"] != 4:
+                    continue
+                remaining = sorted(set(dates(doc)) - covered(docs, who))
+                if not remaining:
+                    continue
+                doc = retain_dates(doc, remaining)
             key = key_for(doc, who)
-            if conflicts(docs, key):
-                continue
             marker = digest(doc)
             require(
                 all(marker != digest(prev) for prev in docs.values()), "Duplicate personal data"
             )
             docs[key] = doc
+        unique_windows(docs)
     if args.json:
         output = summary(docs, private=bool(args.personal))
         print(json.dumps(output, allow_nan=False, indent=2, sort_keys=True))
@@ -196,14 +222,30 @@ def save_candidate(path, raw):
     raise ValueError("These candidate names are in use. Set --out to a new private directory.")
 
 
+def contribution_dates(args, today, existing):
+    if args.week:
+        require(args.days is None and args.end is None, "Use --week or --days and --end")
+        end, count = args.week + WEEK, 7
+    else:
+        end = args.end or today
+        count = args.days if args.days is not None else MAX_DAYS
+    require(1 <= count <= MAX_DAYS and end <= today, "Choose 1–21 completed GMT days")
+    require(args.github_id or not existing, "Provide --github-id NUMBER to skip accepted dates offline")
+    taken = covered(existing, participant(args.github_id)) if args.github_id else set()
+    requested = [end - DAY * i for i in range(count, 0, -1)]
+    return [day for day in requested if day not in taken]
+
+
 def local(args):
     now = datetime.now(timezone.utc)
     if args.command == "prepare":
-        require(
-            args.week.weekday() == 0 and args.week <= latest_week(),
-            "Use a completed GMT week starting Monday.",
-        )
-        start, end = timestamp(str(args.week)), timestamp(str(args.week + DAYS))
+        existing = history(ROOT)
+        selected = contribution_dates(args, now.date(), existing)
+        if not selected:
+            print("All requested dates have already been submitted. Nothing to share.")
+            return
+        print("New GMT dates:", ", ".join(map(str, selected)))
+        start, end = timestamp(str(selected[0])), timestamp(str(selected[-1] + DAY))
     else:
         end = timestamp(args.end) if args.end else now.timestamp()
         start = timestamp(args.start) if args.start else end - args.days * 86400
@@ -233,13 +275,14 @@ def local(args):
     )
     print("Checks:", json.dumps(issues, sort_keys=True))
     if args.command == "prepare":
-        raw = encode(packet(rows, args.week))
+        offsets = [(d - selected[0]).days for d in selected]
+        raw = encode(packet(rows, selected[0], offsets))
         doc = validate(raw)
-        print(review(doc, history(ROOT)))
+        print(review(doc, existing))
         print(NOTICE)
         print(raw.decode())
         print("Verify dates, plan, totals, device coverage, exclusions and speed before sharing.")
-        dest = save_candidate(out / f"candidate-{args.model}-{args.week}.json", raw)
+        dest = save_candidate(out / f"candidate-{args.model}-{selected[0]}.json", raw)
         print("Local only.", dest)
         return
     body, charts = personal(rows, issues, start, end, args.model)
@@ -249,22 +292,21 @@ def local(args):
     (dest / "report.md").write_text(body, encoding="utf-8")
     for name, svg in charts.items():
         (dest / (name + ".svg")).write_text(svg, encoding="utf-8")
-    week = monday(datetime.fromtimestamp(start, timezone.utc).date())
-    if timestamp(str(week)) < start:
-        week += DAYS
-    while timestamp(str(week + DAYS)) <= end:
-        if any(
-            status(r) and r.calls and r.points and str(week) <= r.day < str(week + DAYS)
-            for r in rows
-        ):
-            doc = packet(rows, week)
+    first = datetime.fromtimestamp(start, timezone.utc).date()
+    if timestamp(str(first)) < start:
+        first += DAY
+    stop = datetime.fromtimestamp(end, timezone.utc).date()
+    while first < stop:
+        limit = min(stop, first + MAX_DAYS * DAY)
+        if any(status(r) and r.calls and r.points and str(first) <= r.day < str(limit) for r in rows):
+            doc = packet(rows, first, range((limit - first).days))
             raw = encode(doc)
             if len(raw) > MAX_BYTES or len(doc["spans"]) > MAX_SPANS:
-                print(f"Skipped weekly JSON for {week}. {TOO_LARGE}")
+                print(f"Skipped private JSON for {first}. {TOO_LARGE}")
             else:
                 validate(raw)
-                (dest / f"week-{week}-{args.model}.json").write_bytes(raw)
-        week += DAYS
+                (dest / f"week-{first}-{args.model}.json").write_bytes(raw)
+        first = limit
     print(body)
     print("Private report", dest / "report.md")
 

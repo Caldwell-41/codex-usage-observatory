@@ -4,19 +4,21 @@ import base64
 import json
 import subprocess
 import time
-from hashlib import sha256
+from hashlib import sha1, sha256
 
 from .data import (
     MAX_BYTES,
     NOTICE,
     check_addition,
+    dates,
+    encode,
     path_for,
-    public_path,
+    PATH,
+    participant,
     require,
     review,
     validate,
 )
-from .models import V2_MODELS
 
 UPSTREAM = "Caldwell-41/codex-usage-observatory"
 
@@ -44,9 +46,37 @@ def api(path, data=None, *, missing=False):
     return json.loads(result.stdout)
 
 
+def blob_id(doc):
+    """Compare the canonical file to its Git blob ID, including Git's object header."""
+    raw = encode(doc)
+    return sha1(f"blob {len(raw)}\0".encode() + raw, usedforsecurity=False).hexdigest()
+
+
+def check_pending(request, number, doc):
+    proposed = set(dates(doc))
+    page = 1
+    while True:
+        pulls = request(f"repos/{UPSTREAM}/pulls?state=open&base=main&per_page=100&page={page}")
+        for pr in pulls:
+            if pr["user"]["id"] != number:
+                continue
+            # A valid data PR contains exactly one file.
+            files = request(f"repos/{UPSTREAM}/pulls/{pr['number']}/files?per_page=2")
+            if len(files) != 1 or not PATH.fullmatch(files[0]["filename"]):
+                continue
+            blob = request(f"repos/{UPSTREAM}/git/blobs/{files[0]['sha']}")
+            require(blob["size"] <= MAX_BYTES, "Check the pending submission before publishing.")
+            pending = validate(base64.b64decode(blob["content"]))
+            require(proposed.isdisjoint(dates(pending)),
+                    f"Dates overlap open PR #{pr['number']}. Nothing uploaded.")
+        if len(pulls) < 100:
+            return
+        page += 1
+
+
 def publish(raw, existing, login, request=api):
     doc = validate(raw)
-    require(doc["schema"] == 3, "Use prepare again with a current client before publishing.")
+    require(doc["schema"] == 4, "Use prepare again with a current client before publishing.")
     require(login, "Pin the intended public GitHub account with --account LOGIN.")
     account = request("user")
     user, number = account["login"], account["id"]
@@ -56,11 +86,24 @@ def publish(raw, existing, login, request=api):
     )
     path = path_for(doc, number)
     check_addition(path, raw, number, existing)
-    # v1 and v3 share a filename. Also check both paths a v2 client could use.
-    paths = [path] + [public_path(doc["week"], number, m, 2) for m in V2_MODELS]
-    for candidate in paths:
-        if request(f"repos/{UPSTREAM}/contents/{candidate}", missing=True) is not None:
-            raise ValueError("Measurements for this week already exist upstream.")
+    # A prior file may start on a different date and still cover the proposed days.
+    # Check the upstream snapshot before creating a fork or exposing the payload.
+    main = request(f"repos/{UPSTREAM}/git/ref/heads/main")["object"]["sha"]
+    tree = request(f"repos/{UPSTREAM}/git/trees/{main}?recursive=1")
+    require(tree.get("truncated") is False, "Incomplete GitHub history. Nothing uploaded.")
+    who = participant(number)
+    known = {
+        path_for(d, number): blob_id(d)
+        for (_, person, _), d in existing.items() if person == who
+    }
+    for entry in tree["tree"]:
+        match = PATH.fullmatch(entry["path"])
+        if match and match[2] == who:
+            require(
+                entry["path"] in known and known[entry["path"]] == entry["sha"],
+                "GitHub has other submissions for this account. Refresh and prepare again.",
+            )
+    check_pending(request, number, doc)
     print(f"Publishing as {user} (id {number}) to {path} under CC0 1.0.", flush=True)
     repo = f"{user}/{UPSTREAM.split('/')[1]}"
     prefix = f"repos/{repo}"
@@ -78,10 +121,9 @@ def publish(raw, existing, login, request=api):
             "Expected a fork of this project. Check the fork before retrying.",
         )
     # A stable name also prevents duplicate open submissions on a retry.
-    branch = f"usage-{doc['week']}"
-    main = request(f"repos/{UPSTREAM}/git/ref/heads/main")["object"]["sha"]
+    branch = f"usage-{doc['start']}"
     request(prefix + "/git/refs", {"ref": "refs/heads/" + branch, "sha": main})
-    title = f"Add Codex usage for week of {doc['week']}"
+    title = f"Add Codex usage from {doc['start']}"
     identity = {"name": user, "email": f"{number}+{user}@users.noreply.github.com"}
     request(
         f"{prefix}/contents/{path}",
@@ -100,7 +142,7 @@ def publish(raw, existing, login, request=api):
             "title": title,
             "head": user + ":" + branch,
             "base": "main",
-            "body": "I reviewed the weekly aggregates, confirm device coverage and confirm standard "
+            "body": "I reviewed the daily aggregates, confirm device coverage and confirm standard "
             "speed for any calls without a recorded tier. I have the right to share these "
             "aggregates and dedicate them under CC0 1.0. Please review Verify before merging.",
         },

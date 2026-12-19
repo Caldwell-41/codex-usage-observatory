@@ -49,3 +49,10 @@ jobs:
       - name: Verify generated media against committed submissions
         if: steps.gate.outputs.kind == 'code' && steps.gate.outputs.gallery == 'true'
         run: python3 observatory.py charts --check
+      - name: Regenerate the gallery after merges
+        if: github.event_name == 'push'
+        run: |
+          python3 observatory.py charts
+          if [ -n "$(git status --porcelain -- media/)" ]; then
+            echo 'New community charts are ready for review. Run `python3 observatory.py charts` on main and submit media/ separately.' >> "$GITHUB_STEP_SUMMARY"
+          fi

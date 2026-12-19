@@ -103,15 +103,15 @@ class Submissions(TestCase):
         for bad in [
             dict(doc, note="private"),
             dict(doc, schema=True),
-            dict(doc, week="2025-12-02"),
-            dict(doc, week="2999-12-01"),
+            dict(doc, start="2025-12-02", days=[1, 2]),
+            dict(doc, start="2999-12-01"),
             dict(doc, speed="fast"),
             dict(doc, license="other"),
         ]:
             with self.assertRaises(ValueError):
                 validate(encode(bad))
         with self.assertRaises(ValueError):
-            validate(encode(doc).replace(b'"schema": 3', b'"schema": 3, "schema": 3'))
+            validate(encode(doc).replace(b'"schema": 4', b'"schema": 4, "schema": 4'))
 
     def test_local_preview_does_not_make_requests(self):
         with (
@@ -180,8 +180,10 @@ class Submissions(TestCase):
             calls.append((path, data))
             if path == "user":
                 return {"login": "tester", "id": 44}
-            if "/contents/" in path and missing:
-                return None
+            if "/pulls?" in path:
+                return []
+            if "/git/trees/" in path:
+                return {"truncated": False, "tree": []}
             if path == "repos/tester/codex-usage-observatory":
                 if not any(endpoint.endswith("/forks") for endpoint, _ in calls):
                     return None
@@ -262,7 +264,8 @@ class Community(TestCase):
         self.assertFalse(rows[-1]["flag"])
         docs[W1, 0, V1_MODEL]["spans"].pop()
         rows, thin = analyse(docs, 500)
-        self.assertEqual(thin, 1)
+        # The first and next rolling window now each have only one active day.
+        self.assertEqual(thin, 2)
         self.assertEqual(rows[-1]["paired"], 9)
         self.assertNotIn("ci", rows[-1])
 

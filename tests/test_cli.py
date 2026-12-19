@@ -47,7 +47,7 @@ class CLIWorkflow(TestCase):
             self.assertTrue((report / "prolite-weekly.svg").is_file())
             self.assertTrue((report / "report.md").read_text().endswith(REPORT_FOOTER))
             cli(
-                "prepare",
+                "prepare", "--github-id", "999999999",
                 "--out",
                 dest,
                 "--week",
@@ -76,7 +76,7 @@ class CLIWorkflow(TestCase):
             args = [
                 sys.executable,
                 str(CLI),
-                "prepare",
+                "prepare", "--github-id", "999999999",
                 "--week",
                 "2025-10-06",
                 "--home",
