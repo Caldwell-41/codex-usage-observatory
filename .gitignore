@@ -10,6 +10,7 @@
 !/tests/test_*.py
 !/.github/
 !/.github/CODEOWNERS
+!/.github/pull_request_template.md
 !/.github/workflows/
 !/.github/workflows/checks.yml
 !/submissions/
@@ -18,3 +19,7 @@
 
 !/LICENSE
 !/DATA-LICENSE
+
+!/media/
+!/media/README.md
+!/media/community-*.svg

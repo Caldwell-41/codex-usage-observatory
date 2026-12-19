@@ -2,9 +2,20 @@
 
 **How many tokens does 1% of my Codex limit buy? Has that changed?**
 
-Run a private report from your Codex logs. You'll see raw and weighted tokens per percentage point, resets and uncertainty for each model and plan. Weekly and five-hour limits appear separately. You can also contribute a completed week to the community dataset.
+**One point is 1% of a limit.** Codex logs how much of each limit you've used as a whole percentage (`used_percent`). If your weekly usage goes from 34% to 37%, you've used **3 percentage points**. If that work took 4.2 million weighted tokens, divide by 3 to get **1.4 million weighted tokens per 1%**.
+
+Run a private report to see your raw and [weighted tokens](#read-the-results) per point, resets and uncertainty for each model and plan. Weekly and five-hour limits appear separately. You can also contribute a completed week to the community dataset.
 
 This is an independent project. OpenAI's included subscription formula is unknown. The tool measures what happened on the accounts that took part.
+
+<picture>
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="media/community-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="media/community-dark.svg">
+  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Each weekly average needs at least 10 qualifying contributors.">
+</picture>
+
+[All charts and exact values](media/README.md) · [Compare models and weeks](#compare-models-and-weeks) · [Contribute a week](#contribute-one-week)
 
 ## Run a private report
 
@@ -35,11 +46,13 @@ python3 observatory.py analyse --model gpt-6.2-sol --days 21
 
 ### Read the results
 
+**Why can I see more than 100 points?** We add up increases on each meter across resets. If you use 70 points of your weekly limit, then another 40 after it resets, the report counts 110 weekly points. The same work can move the five-hour meter too, so we never add the two meters together.
+
 - **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
 - **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
 - **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
 - **Speed** comes from Codex settings when available. Fast and other nonstandard tiers stay out of Standard estimates. Missing speed is labelled `unrecorded` and provisionally treated as Standard.
-- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence. Never add the two meters together.
+- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence.
 
 If no data appears, check `CODEX_HOME` or pass `--home /path/to/.codex`. Python 3.14+ reads Zstandard archives directly. On older Python versions, install `zstandard` in a virtual environment for compressed sessions. Install `tzdata` there if working-hour comparisons are unavailable.
 
@@ -62,7 +75,7 @@ Old single-model exports can only cover their original model. For `all`, export 
 
 ## Privacy at a glance
 
-**A contribution is public and identifiable.** Sharing is optional. There is no collection server, telemetry or background uploader.
+**A contribution is public and identifiable.** Sharing is optional. There is no collection server, telemetry or background uploader. The minimum sample size for a graph provides no anonymity. Even submissions too small for a graph are public once uploaded.
 
 | Step | What happens |
 |---|---|
@@ -95,7 +108,7 @@ python3 observatory.py submit "PATH_TO_CANDIDATE"
 
 3. **Only if you want to publish**, read the [data terms](DATA-LICENSE). You must have the right to share these numbers and agree to release them under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Anyone can reuse them, including commercially, without attribution. Stop here if unsure.
 
-4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. With `--sha256`, the tool stops if the file has changed. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
+4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. Publishing requires that checksum. A missing or mismatched checksum stops the command before it contacts GitHub. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
 
 ```sh
 gh auth login --hostname github.com
@@ -116,15 +129,32 @@ A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private r
 
 For a private report only, ask the agent to stop after analysis. For a single model, replace “all supported models” with its ID.
 
-## Compare weeks
+## Compare models and weeks
 
-In a clean clone, run `git pull --ff-only` to retrieve accepted submissions. Run `python3 observatory.py community` for the public report. To include your own complete weeks privately, supply the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted week under the same ID takes precedence.
+Each dot shows the **average weighted tokens per 1%** that week. M means million. Each person counts once, regardless of how much they used. Each model has its own vertical scale. The dashed line averages the weekly means on that row. The date beside the mean and median tells you the latest week with enough people for that model.
+
+Each dot needs at least ten qualifying accounts. For each account, we need to trace at least 20 points to that model alone on the same plan and limit, with the meter rising on at least two days. We chose 20 because a one-point difference is 5% of a 20-point total, compared with 20% of a five-point total.
+
+An unusually high rate can pull the mean above the median. The bars show approximate 95% intervals, which can be too narrow with small or uneven samples.
+
+The [trend analysis](METHODS.md#when-to-call-a-change-meaningful) compares the same people over one and two weeks. A signal needs at least ten matched people, a median change of at least 10% and two statistical checks. Two 9% drops compound to a 17.2% drop, so a two-week signal can appear without a one-week signal. We also check whether a one-week signal held up the following week.
+
+**Does 1% buy the same value across models?** We calculate what the tokens would have cost at [fixed Standard API prices](METHODS.md#how-we-compare-api-value). We compare people who used both models in the same week and repeat the calculation using short-request prices throughout. This tests how much long requests affect the result. The subscription formula remains unknown.
+
+To reproduce the community report in a clean clone, run
+
+```sh
+git pull --ff-only
+python3 observatory.py community
+```
+
+Use `community --stdout` to print without saving, or `community --json` for aggregate data. To add your own completed weeks **privately**, use the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted week under the same ID takes precedence.
 
 ```sh
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-The report compares each person with themselves across adjacent weeks on the same model, plan and meter. It flags a signal only with at least 10 matched people, a change of at least 10% and two statistical checks. See [methods and review](METHODS.md) for the criteria, limitations and instructions for adding a model.
+To rebuild the README charts from committed v3 submissions, run `python3 observatory.py charts`. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
 
 ## Licences
 

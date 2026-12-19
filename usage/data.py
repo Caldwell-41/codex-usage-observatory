@@ -11,6 +11,7 @@ from statistics import median
 
 from .collect import METERS, PLANS
 from .models import ALL, MODELS, SHORT_LIMIT, SPEEDS, STANDARD, V1_MODEL, V2_MODELS
+from .pricing import api_per_point
 from .stats import group
 
 MAX_BYTES = 1024 * 1024
@@ -358,6 +359,7 @@ def series(doc):
         tokens = [a for r in spans for a in activities(doc, r)]
         u, c, o = (sum(a[k] for a in tokens) for k in ("uncached", "cached", "output"))
         weighted = MODELS[key[0]].tokens(u, c, o)
+        api, flat_api = api_per_point(key[0], tokens, points)
         yield (
             key,
             dict(
@@ -366,6 +368,8 @@ def series(doc):
                 calls=sum(a["calls"] for a in tokens),
                 rate=weighted / points if points else None,
                 raw=(u + c + o) / points if points else None,
+                api=api,
+                flat_api=flat_api,
                 share=c / (u + c + o),
                 eligible=points >= 20 and days >= 2,
             ),

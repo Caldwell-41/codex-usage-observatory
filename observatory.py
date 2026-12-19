@@ -10,7 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from usage.collect import collect, save_private, stamp, timestamp
-from usage.community import report
+from usage.community import report, summary
 from usage.data import (
     DAYS,
     MAX_BYTES,
@@ -32,6 +32,7 @@ from usage.data import (
     status,
     validate,
 )
+from usage.gallery import public_charts
 from usage.meter import measure
 from usage.models import ALL, DEFAULT_MODEL, MODELS
 from usage.publish import submit
@@ -101,7 +102,7 @@ def parser():
     )
     cmd.add_argument("--account", help="GitHub login to verify before uploading")
     cmd.add_argument(
-        "--sha256", help="Refuse a changed file using the SHA-256 printed by the offline preview"
+        "--sha256", help="Required for --publish. Use the SHA-256 from the offline preview."
     )
     cmd.add_argument(
         "--accept-cc0",
@@ -110,10 +111,13 @@ def parser():
     )
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
+    cmd = commands.add_parser("charts", help="Build public SVGs from committed v3 submissions")
+    cmd.add_argument("--check", action="store_true", help="Check the gallery without writing files")
     cmd = commands.add_parser(
         "community", help="Compare accepted measurements by plan and calendar week"
     )
     cmd.add_argument("--stdout", action="store_true", help="Print only")
+    cmd.add_argument("--json", action="store_true", help="Print aggregate JSON and write no files")
     cmd.add_argument("--out", type=Path, default=PRIVATE)
     cmd.add_argument(
         "--personal",
@@ -155,7 +159,11 @@ def community(args):
                 all(marker != digest(prev) for prev in docs.values()), "Duplicate personal data"
             )
             docs[key] = doc
-    output = report(docs)
+    if args.json:
+        output = summary(docs, private=bool(args.personal))
+        print(json.dumps(output, allow_nan=False, indent=2, sort_keys=True))
+        return
+    output = report(docs, private=bool(args.personal))
     if args.stdout:
         print(output)
     else:
@@ -264,6 +272,11 @@ def main():
     try:
         if args.command == "community":
             community(args)
+        elif args.command == "charts":
+            public_charts(ROOT, args.check)
+            print(
+                "Community charts verified." if args.check else "Community charts saved in media/."
+            )
         elif args.command == "submit":
             submit(
                 args.file,

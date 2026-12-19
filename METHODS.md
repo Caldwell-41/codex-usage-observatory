@@ -13,7 +13,7 @@ Each percentage point is an increase on one account-wide meter. Divide eligible 
 | GPT-6.3 Astra, GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6.1 Terra | 1 | 0.05 | 5 |
 | GPT-6 Astra, GPT-6 Sol, GPT-6 Luna | 1 | 0.10 | 5 |
 
-These weights are an approximation. Purchased credits, API prices and the included allowance can follow different rules. An equivalent token for one model need not have the same dollar value as one for another. Neither the collector nor the community report estimates a cross-model subscription price.
+These weights are an approximation. Purchased credits, API prices and the included allowance can follow different rules. An equivalent token for one model need not have the same dollar value as one for another.
 
 ### Request size and speed
 
@@ -24,6 +24,29 @@ Use the exact `turn_context.model`. Read `service_tier` from the turn context an
 - Store `default` and `standard` as `standard`. Preserve `priority`, `fast`, `ultrafast` and `flex` separately. These nonstandard tiers stay out of the Standard rate.
 - Store absent speed as `unrecorded`. Personal reports provisionally count it as Standard. Require confirmation before public release. Unknown speed labels and unregistered models have no public token records.
 - Inspect registered-model counts and the unregistered count in the local checks. Never copy an arbitrary log label into an export or filename.
+
+## How we compare API value
+
+The question is whether 1% of a given allowance buys the same dollar value of work on different models. We price the measured text tokens at a fixed set of Standard API list prices. The result is a **hypothetical API cost in USD**, separate from the subscription bill and purchased credits. Tool charges, regional uplifts, discounts and nonstandard tiers are outside the comparison.
+
+The [reference snapshot](usage/pricing.py) is dated 19 December 2026. Rates are US dollars per million tokens, in the order **uncached input / cached input / output**.
+
+| Model | Short | Long |
+|---|---:|---:|
+| Astra 6.3 and [6.2](https://developers.openai.com/api/docs/models/gpt-6.2-astra) | 8 / 0.40 / 40 | 16 / 0.80 / 60 |
+| Sol 6.2 and [6.1](https://developers.openai.com/api/docs/models/gpt-6.1-sol) | 2 / 0.10 / 10 | 4 / 0.20 / 15 |
+| Terra 6.1 | 1 / 0.05 / 5 | 2 / 0.10 / 7.50 |
+| [Astra 6](https://developers.openai.com/api/docs/models/gpt-6-astra) | 10 / 1 / 50 | 20 / 2 / 75 |
+| [Sol 6](https://developers.openai.com/api/docs/models/gpt-6-sol) | 2 / 0.20 / 10 | 4 / 0.40 / 15 |
+| Luna 6 | 0.10 / 0.01 / 0.50 | 0.20 / 0.02 / 0.75 |
+
+The [Standard API table](https://developers.openai.com/api/docs/pricing/) covers Astra 6.3, Sol 6.2, Terra 6.1 and Luna 6. Model links above cover the other versions. Apply the rate for the recorded request size to the entire request, including output. Sum the costs of isolated activity for one account, model, plan, meter and GMT week, then divide by the matching percentage points. Reprice the same activity at short rates as a sensitivity check. This separates the effect of long API requests from a change in the measured allowance.
+
+If a size band or a price is unknown, omit that account’s whole model, plan, meter and week from **both** dollar figures. Otherwise the denominator could include work missing from the numerator. Keep its usable token measurements. The report gives separate contributor counts for token rates and priced rates.
+
+Compare every model pair used by the same accounts on the same plan, meter and week. The first model in registry order is the reference. For each matched account calculate `100 × (other USD per point / reference USD per point − 1)`. Take the median of those differences, giving each account one vote. A result of +15% means the other model bought 15% more API value per point for the median pair. Comparing separate group averages can give a different answer. An interval spanning zero cannot establish equal pricing.
+
+Keep the reference fixed across all observation dates, including historical data. When prices or supported models change, add a new dated snapshot, retain the old one and reprice the full history before comparing dates. Never splice together two snapshots. A new token band that cannot be reconstructed requires a new measurement version.
 
 ## From events to measurements
 
@@ -57,11 +80,11 @@ Each span supplies the GMT day number (Monday is 0), plan, meter, reset window n
 
 Omit unknown balances, unrecognised plans, unexplained movement and periods containing unselected or invalid calls. In single-model mode those other calls only inform exclusions. Their model names and token totals stay out of the file. In all-model mode a mixed-only week can contribute useful counts without producing a model rate. At least one included span must have positive movement.
 
-There are no precise event times, session keys, machine names or open text fields. The data supports reweighting but cannot reconstruct private ten-minute intervals or working-hour comparisons. Publication requires an explicit GitHub login, confirmation of device coverage and missing speeds, and acceptance of the [CC0 terms](DATA-LICENSE). The documented command also checks the reviewed SHA-256 locally before contacting GitHub. Selection mode stays private. One model in a contribution does not establish that it was the only one used.
+There are no precise event times, session keys, machine names or open text fields. The data supports reweighting but cannot reconstruct private ten-minute intervals or working-hour comparisons. The CLI requires the reviewed SHA-256, an explicit GitHub login, confirmation of device coverage and unrecorded speeds, and acceptance of the [CC0 terms](DATA-LICENSE). It checks the exact bytes before contacting GitHub. The checksum detects a changed file. It cannot establish who reviewed it. Selection mode stays private. One model in a contribution does not establish that it was the only one used.
 
 ### Compatibility
 
-- Existing v1 data belongs to GPT-6.3 Astra. Existing v2 data names one Astra version and uses `<participant>.<model>.json`. Both remain readable. No data licence was provided for the older formats and the v3 dedication does not apply to them. Their token totals lack request size and measured speed. Both retain the same weights. Older clients could miss Fast settings. Weekly medians include eligible historical observations, but comparisons never pair a v1 or v2 observation with a v3 observation. Existing records block another submission by that account for that week.
+- Existing v1 data belongs to GPT-6.3 Astra. Existing v2 data names one Astra version and uses `<participant>.<model>.json`. Both remain readable. No data licence was provided for the older formats and the v3 dedication does not apply to them. Their token totals lack request size and measured speed. Both retain the same weights. Older clients could miss Fast settings. The local report retains eligible historical observations in descriptive weekly levels. All signal tests and the public gallery use v3 alone. Legacy data can therefore change a local weekly mean but cannot change a public signal. Existing records block another submission by that account for that week.
 - Only v3 is accepted for new data. All supported models for a week must be included in one reviewed file. This also prevents an older client and a newer client from adding two paths for the same observations. Update before preparing or publishing. Old clients could expose a file on a fork before CI rejects it.
 - Private v1 and v2 device exports work only with their original single model. A private v3 export records the selection and individual model activity. Use the same selection at import. Re-export from source logs to switch, since previously suppressed token counts cannot be reconstructed.
 
@@ -69,22 +92,64 @@ There are no precise event times, session keys, machine names or open text field
 
 1. Confirm the exact model ID in a Codex catalogue or turn. Verify token subsets, meter cadence, settings and tier semantics. Use only safe lowercase IDs containing letters, digits, hyphens and single dots. Never infer a model from a family prefix.
 2. Add reviewed integer weights to `MODELS` in [usage/models.py](usage/models.py), cite the source here and update the README. The all-model collector uses the registry. Keep published weights, `V1_MODEL` and `V2_MODELS` fixed. A revision to a weighting or measurement definition requires a version and comparability note.
-3. Exercise exact and all-model selection, a switch within a session, private round trips, mixed spans, model isolation and old fixtures. Change `DEFAULT_MODEL` only by an explicit decision. A model change starts a separate series.
+3. Add a reviewed [price snapshot](usage/pricing.py), or explicitly leave the new model unpriced until verified. Append new model IDs to preserve the order of existing reference pairs.
+4. Exercise exact and all-model selection, a switch within a session, private round trips, mixed spans, model isolation and old fixtures. Change `DEFAULT_MODEL` only by an explicit decision. A model change starts a separate series.
 
 ## When to call a change meaningful
 
-Version 3 retains the original screening thresholds for isolated activity. They are not a guarantee of statistical power.
+`community-v2` retains the v3 measurement format, weights, resampling seeds and coverage thresholds. It changes how tests are grouped and restricts signal tests to v3. Reproduce an older result at its published Git revision before comparing verdicts. `python3 observatory.py community --json` prints the analysis version, price snapshot, coverage counts, weekly estimates and model comparisons without participant keys. The JSON field `median` is the weekly weighted token median. `mean` is the arithmetic mean of the individual weighted token rates. Prices are USD per point and changes are in percent. With `--personal` the output is private.
 
-1. Use completed GMT calendar weeks. Within the same model, plan and meter require at least 20 observed points across two or more days with movement in **each** week. At 20 points, one point is 5% of the denominator. Multiple gaps can increase the error. Smaller records are labelled thin and excluded from trend estimates.
-2. Show the weekly median, then separately compare only people present in both adjacent weeks. For each, compute 100 × (new rate / previous rate − 1). Use the median of those paired changes. A prolific contributor has one vote, just like everyone else. A negative result means fewer weighted tokens per point.
-3. Require at least 10 pairs. Resample the paired changes by person 20,000 times to form a pointwise 95% interval for the median. Also run a two-sided exact sign test on the nonzero changes. Apply Holm's correction across eligible model, plan, meter and week comparisons in the current report.
-4. Flag a **signal** when the absolute median change is at least 10%, the interval excludes zero and the adjusted p-value is at most 0.05. Ten percent is a practical threshold chosen for this project. The interval need not lie entirely beyond 10%. Require confirmation in fresh data before describing a change as sustained.
+1. **Coverage.** Require at least 20 isolated percentage points across two days with meter movement for each account, model, plan, meter and completed GMT week. At 20 points a single point is 5% of the denominator. Several gaps can make the error larger. Exclude thinner records from community estimates.
+2. **Levels.** Compute one rate per account before averaging. A person who used 80 points has the same influence on the mean as someone who used 20. Report the median as a check on unusually large observations. The people present can change each week.
+3. **Changes.** Compare each person with themselves across adjacent weeks on the same model, plan and meter. Report the median of `100 × (new weighted rate / old weighted rate − 1)`. Negative means fewer weighted tokens per point. Also compare directly with the first week with 10 eligible v3 accounts for each series. That baseline can move when earlier data is contributed. The baseline comparison is descriptive and can span missing weeks. A gap never counts as an adjacent week.
+4. **Intervals.** Require 10 people for a weekly interval or 10 matched people for a paired interval. Resample accounts with replacement 20,000 times and use the 2.5th and 97.5th percentiles of the mean or median. Keep each person's paired change intact. Fixed seeds by sample size keep results reproducible. These are approximate 95% intervals for individual estimates. With small or skewed samples they can be too narrow, especially for the mean. A single extreme value has much less influence on the median. Neither statistic can correct missing work.
+5. **Signals.** Require a median paired change of at least 10% in either direction, an interval excluding zero and a two-sided exact sign test with Holm-adjusted p ≤ 0.05. Round changes to 12 decimal places in percentage units to avoid floating-point artefacts at ties and exactly 10%. The sign test drops ties. The 10% cutoff is a practical choice for the estimate. Its interval may extend inside ±10%.
+6. **Two-week changes.** For three consecutive GMT weeks A, B and C, compare C with A for at least 10 people who qualified in all three. Test this even when A to B showed no signal. Show the result separately in the report and gallery. For example, two successive 9% drops give a 17.19% drop overall.
+7. **Confirmation.** A two-week signal also confirms an A-to-B signal if the returning group still shows an A-to-B median change of at least 10% and all three estimates agree in direction. This tests whether a change held up even if B and C were flat relative to one another. The two estimates share people and a starting week. They are correlated.
 
-A changing contributor mix can move the weekly median without a paired signal. Contributors are volunteers, accounts need not correspond to independent people, and repeated monitoring across future reports adds opportunities for false alarms. The correction applies within a single report. The procedure cannot identify a change to a provider's policy or distinguish it from a correlated change in workloads or data collection.
+### Which tests count together
+
+For each **ending week**, apply Holm separately to two sets of tests. The first includes every eligible one-week and two-week change ending that week, across models, plans and meters. The second includes every eligible same-week model pair at the reference API prices. Include every eligible test before checking the effect size or prior signals. Baseline and short-price comparisons are descriptive.
+
+Adding a later week leaves earlier test counts and decisions unchanged. The older `community-v1` adjustment pooled all dates, which could revoke an earlier signal even when the underlying observations stayed fixed. The new adjustment controls the chance of a false positive within each set that week only. Repeated weekly monitoring creates more opportunities for false positives. Ten matches is a minimum. With ten non-tied changes all in the same direction, the smallest two-sided p is 0.001953125. Even that can miss the threshold when many comparisons end together.
+
+A late contribution for an earlier week can change its estimates and the comparisons that use it. To recover an originally published decision, use the gallery commit and the method version recorded there. Volunteer accounts may share workloads or belong to the same person. A signal cannot establish a change in policy or rule out changes in workload, coverage or collection.
+
+## Publishing community charts
+
+From a clean checkout of `main` after a data merge, run
+
+```sh
+python3 observatory.py charts
+python3 observatory.py charts --check
+git diff -- media/
+git status --short -- media/
+```
+
+Review the generated files in `media/` and open a **separate code PR** for that directory. A submission PR must still contain only its single JSON file. The command never pushes or opens a PR. It uses the current local checkout, so verify the branch and revision before release. Every PR that changes `media/` runs `charts --check` in Verify against the proposed merge. Data-only PRs retain the trusted base validation path. The gallery commit preserves the estimates and decisions published at that revision.
+
+The chart generator requires a clean Git submissions directory. It refuses untracked or modified files and Git index flags that can hide changes (`skip-worktree` and `assume-unchanged`). It reads validated v3 CC0 files only and accepts no private paths, exports or personal overlays. Running `community --personal` cannot change the gallery. Only generated files carry the marker that permits refreshing or retiring an old chart. Each chart has wide and narrow versions in light and dark colours. The accompanying table gives means, medians and approximate 95% intervals.
+
+- Plot up to nine calendar weeks ending with the most recent qualifying week. Display the latest submission date separately, including when newer data falls below the minimum. Require at least 10 eligible accounts per model, plan, meter and week. Leave gaps in the line at missing or underpowered weeks. Date each model’s latest qualifying mean and median. Each model has its own token axis.
+- Average individual rates within each week. Give each displayed weekly mean equal weight in the dashed line. This descriptive average moves with the display window. The fixed, matched baseline in the report answers a different question.
+- Show the latest mean API value beside the token mean only when the same accounts can be priced. The table can show a smaller priced group if at least 10 still qualify. The lower chart requires at least 10 matched accounts per pair in the latest qualifying week for that plan and meter. Show the first qualifying reference in registry order and list every qualifying pair in the table.
+- Feature a plan and meter from the latest qualifying week, preferring weekly limits and then Pro Lite. Show the other groups separately in the gallery. If none qualify in the display window, publish only the coverage requirement. Never substitute example or private data.
+
+## Where rules live
+
+| Decision and owner | Check together | Synthetic case |
+|---|---|---|
+| Model, speed and size · [registry](usage/models.py), [collector](usage/collect.py) | Live and imported calls | 272,000 vs 272,001 input tokens including cache |
+| [Meter attribution](usage/meter.py) | [Personal](usage/report.py) and [weekly](usage/data.py) rates | Shared increase or stale reading after reset |
+| [Fields and eligibility](usage/data.py) | Preview, [gate](usage/gate.py), [report](usage/community.py) | 19 vs 20 points, movement on one vs two days |
+| [Publication](usage/publish.py) | [CLI](observatory.py) and approved file | Missing or changed checksum blocks network access |
+| [API prices](usage/pricing.py) | Weekly totals and matched pairs | Unknown size excludes entire rate from pricing |
+| [Statistics](usage/community.py) | JSON, Markdown, [gallery](usage/gallery.py) | Later weeks preserve earlier verdicts |
+| [Gallery](usage/gallery.py) and [SVG](usage/charts.py) | README, tables, [Verify](.github/workflows/checks.yml) | Nine vs ten people, sparse latest week, edited SVG |
 
 ## Maintainer review
 
-1. Require **Verify** against the latest `main` before merging. Confirm a measurement PR adds one ordinary JSON file, uses the CC0 release terms and changes nothing else. Inspect the diff and workflow before approving a first-time contributor's run. The gate checks the proposed merge blob using the base validator. Do not rely on a check whose workflow the PR also modifies.
-2. Check the author key, completed week, coverage and validation summary. Validation enforces canonical encoding, size (1 MiB), allowed fields and model IDs, integer bounds, size bands, ordering, meter movement, resets and duplicate histories. An isolated span averaging at least 10 percentage points per call prompts a coverage check, even without historical data. This is a review cue only. With five eligible historical records, rates outside half to twice the series median also get a review note. Investigate missing devices, mixed accounts, speeds and implausible rates without requesting raw logs.
-3. Only the maintainer merges reviewed data. Matching measurement sets, including whole files relabelled under another model or week, are blocked. Near-duplicates and multiple identities need judgement. Passing validation cannot prove the logs are authentic or complete.
-4. Refresh local `main` and run `python3 observatory.py community`. Report eligible counts, matched counts and uncertainty. Record the repository revision alongside any released analysis. Keep private exports, reports, personal graphs and posts outside Git.
+1. Require **Verify** against current `main`. A measurement PR adds one regular, non-executable CC0 JSON file and nothing else. Inspect the diff and workflow before approving first-time runs. The trusted base validator checks the proposed merge. Never trust a workflow changed by the submission.
+2. Review author key, completed week, coverage and validation summary. The [validator](usage/data.py) checks canonical encoding, size (1 MiB), fields, models, integer bounds, size bands, ordering, meter movement, resets and duplicates.
+3. Investigate isolated spans averaging at least 10 points per call, even without history. With five or more eligible past records, also check rates below half or above twice the series median. Check devices, account mixing and speeds without requesting logs. These warnings alone do not disqualify a submission. Exact repeats across weeks or models are blocked. Watch for near-duplicates and multiple identities. Validation cannot prove authenticity or completeness.
+4. Only the owner merges reviewed data. Refresh `main`, run `python3 observatory.py community` and report eligible and matched counts, uncertainty and revision. Keep private material outside Git.
