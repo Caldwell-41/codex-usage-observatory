@@ -103,10 +103,30 @@ The `community-v1` analysis uses the same v3 measurements and coverage threshold
 2. **Levels.** Compute one rate per account before averaging. A person who used 80 points has the same influence on the mean as someone who used 20. Report the median as a check on unusually large observations. The people present can change each week.
 3. **Changes.** Compare each person with themselves across adjacent weeks on the same model, plan and meter. Report the median of `100 × (new weighted rate / old weighted rate − 1)`. Negative means fewer weighted tokens per point. Also compare directly with the first week with 10 eligible v3 accounts for each series. That baseline can move when earlier data is contributed. The baseline comparison is descriptive and can span missing weeks. A gap never counts as an adjacent week.
 4. **Intervals.** Require 10 people for a weekly interval or 10 matched people for a paired interval. Resample accounts with replacement 20,000 times and use the 2.5th and 97.5th percentiles of the corresponding mean or median. Keep each person's paired change intact. These pointwise 95% intervals describe variation across contributors. They cannot recover timing errors in their logs. The calculation uses a fixed seed by sample size. For medians, the same middle ranks of resampled sorted observations can be reused across series. This changes the simulation draws from the original report.
-5. **Signals.** Require a median paired difference of at least 10% in either direction, a 95% interval excluding zero and a two-sided exact sign test with Holm-adjusted p ≤ 0.05. The sign test drops ties. Apply Holm separately to two families across the report. The first contains all eligible adjacent and follow-up time comparisons. The second contains all eligible model pairs at the reference API rates. Short-rate and baseline comparisons are descriptive. The 10% cutoff is a practical choice. A signal can have an interval that extends inside ±10%.
+5. **Signals.** Require a median paired difference of at least 10% in either direction, a 95% interval excluding zero and a two-sided exact sign test with Holm-adjusted p ≤ 0.05. Round changes to 12 decimal places in percentage units before testing to avoid floating-point artefacts at ties and exactly 10%. The sign test drops ties. Apply Holm separately to two families across the report. The first contains all eligible adjacent and follow-up time comparisons. The second contains all eligible model pairs at the reference API rates. Short-rate and baseline comparisons are descriptive. The 10% cutoff is a practical choice. A signal can have an interval that extends inside ±10%.
 6. **Confirmation.** For a signal between weeks A and B, wait for week C immediately afterwards. Compare C with A for at least 10 contributors present in all three weeks under compatible collectors. The original change in that returning group must still reach 10% in the same direction. C versus A must pass all signal criteria in that direction. Calculate all eligible follow-ups before adjusting p-values, even when B showed no signal. This tests whether the shift persisted without requiring a second drop or rise. The follow-up reuses people and the starting week, so the evidence is still correlated.
 
 Volunteer accounts may share workloads or belong to the same person. Repeated monitoring and late data can change both the estimates and the number of tests. A signal cannot identify a provider's policy or rule out a change in workloads, coverage or collection.
+
+## Publishing community charts
+
+From a clean checkout of `main` after a data merge, run
+
+```sh
+python3 observatory.py charts
+python3 observatory.py charts --check
+git diff -- media/
+git status --short -- media/
+```
+
+Review the generated files in `media/` and open a **separate code PR** for that directory. A submission PR must still contain only its single JSON file. The command never pushes or opens a PR. It uses the current local checkout, so verify the branch and revision before release. The gallery is a snapshot, and its date is the Sunday at the end of the latest contributed GMT week.
+
+The chart generator requires a clean Git submissions directory. It reads validated v3 CC0 files only and accepts no private paths, exports or personal overlays. Running `community --personal` cannot change the gallery. Only generated files carry the marker that permits refreshing or retiring an old chart. Each chart has wide and narrow versions in light and dark colours. The accompanying table provides values and pointwise 95% intervals.
+
+- Plot up to nine calendar weeks ending with the latest contribution. Require at least 10 eligible accounts per model, plan, meter and week. Leave gaps in the line at missing or underpowered weeks. Label the latest week separately and give each model its own token axis.
+- Average individual rates within each week. Give each displayed weekly mean equal weight in the dashed line. This descriptive average moves with the display window. The fixed, matched baseline in the report answers a different question.
+- Show the latest mean API value beside the token mean only when the same accounts can be priced. The table can show a smaller priced group if at least 10 still qualify. The lower chart requires at least 10 matched accounts per pair in the latest week. Show the first qualifying reference in registry order and list every qualifying pair in the table.
+- Feature a plan and meter with a qualifying point in the latest week when available, preferring weekly limits and then Pro Lite. Show the other groups separately in the gallery. If none qualify in the display window, publish only the coverage requirement. Never substitute example or private data.
 
 ## Maintainer review
 

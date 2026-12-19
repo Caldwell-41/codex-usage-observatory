@@ -18,3 +18,7 @@
 
 !/LICENSE
 !/DATA-LICENSE
+
+!/media/
+!/media/README.md
+!/media/community-*.svg

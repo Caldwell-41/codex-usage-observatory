@@ -32,6 +32,7 @@ from usage.data import (
     status,
     validate,
 )
+from usage.gallery import public_charts
 from usage.meter import measure
 from usage.models import ALL, DEFAULT_MODEL, MODELS
 from usage.publish import submit
@@ -110,6 +111,8 @@ def parser():
     )
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
+    cmd = commands.add_parser("charts", help="Build public SVGs from committed v3 submissions")
+    cmd.add_argument("--check", action="store_true", help="Check the gallery without writing files")
     cmd = commands.add_parser(
         "community", help="Compare accepted measurements by plan and calendar week"
     )
@@ -272,6 +275,11 @@ def main():
     try:
         if args.command == "community":
             community(args)
+        elif args.command == "charts":
+            public_charts(ROOT, args.check)
+            print(
+                "Community charts verified." if args.check else "Community charts saved in media/."
+            )
         elif args.command == "submit":
             submit(
                 args.file,

@@ -6,6 +6,15 @@ Run a private report from your Codex logs. You'll see raw and weighted tokens pe
 
 This is an independent project. OpenAI's included subscription formula is unknown. The tool measures what happened on the accounts that took part.
 
+<picture>
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="media/community-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="media/community-dark.svg">
+  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Each weekly point needs at least 10 qualifying contributors.">
+</picture>
+
+[All charts and exact values](media/README.md) · [Compare models and weeks](#compare-models-and-weeks) · [Contribute a week](#contribute-one-week)
+
 ## Run a private report
 
 Use Python 3.10 or newer. On Windows replace `python3` with `py -3`. Clone the project or [download the ZIP](https://github.com/Caldwell-41/codex-usage-observatory/archive/refs/heads/main.zip) and open a terminal in the extracted folder.
@@ -116,15 +125,28 @@ A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private r
 
 For a private report only, ask the agent to stop after analysis. For a single model, replace “all supported models” with its ID.
 
-## Compare weeks
+## Compare models and weeks
 
-In a clean clone, run `git pull --ff-only` to retrieve accepted submissions. Run `python3 observatory.py community` for the public report. To include your own complete weeks privately, supply the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted week under the same ID takes precedence.
+Each dot shows the **average weighted tokens per 1%** that week. M means million. Each person counts once, regardless of how much they used. Each model has its own vertical scale. The dashed line shows the average of the weekly means on that row.
+
+The people contributing can change from week to week. To check for a real shift, the [trend analysis](METHODS.md#when-to-call-a-change-meaningful) compares the same people using the same model, plan and limit. A signal needs at least 10 matched people, a median change of at least 10% and two statistical checks. We check again the following week to see whether it lasted.
+
+**Does 1% buy the same value across models?** We calculate what the tokens would have cost at [fixed Standard API prices](METHODS.md#how-we-compare-api-value). We compare people who used both models in the same week and repeat the calculation using short-request prices throughout. This tests how much long requests affect the result. The subscription formula remains unknown.
+
+To reproduce the community report in a clean clone, run
+
+```sh
+git pull --ff-only
+python3 observatory.py community
+```
+
+Use `community --stdout` to print without saving, or `community --json` for aggregate data. To add your own completed weeks **privately**, use the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted week under the same ID takes precedence.
 
 ```sh
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-The report compares each person with themselves across adjacent weeks on the same model, plan and meter. It flags a signal only with at least 10 matched people, a change of at least 10% and two statistical checks. See [methods and review](METHODS.md) for the criteria, limitations and instructions for adding a model.
+To rebuild the README charts from committed v3 submissions, run `python3 observatory.py charts`. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
 
 ## Licences
 
