@@ -34,19 +34,20 @@ def adjust(tests):
 def analyse(docs, draws=DRAWS):
     groups = defaultdict(dict)
     thin = 0
-    for (week, who), doc in docs.items():
-        for (plan, meter), item in series(doc):
+    for (week, who, _), doc in docs.items():
+        for (model, plan, meter), item in series(doc):
             if item["eligible"]:
-                groups[plan, meter, week][who] = item["rate"]
+                groups[model, plan, meter, week][who] = item["rate"]
             else:
                 thin += 1
     results, tests = [], []
-    for (plan, meter, week), now in sorted(groups.items()):
+    for (model, plan, meter, week), now in sorted(groups.items()):
         previous = (date.fromisoformat(week) - DAYS).isoformat()
-        old = groups.get((plan, meter, previous), {})
+        old = groups.get((model, plan, meter, previous), {})
         matched = sorted(now.keys() & old.keys())
         deltas = [100 * (now[i] - old[i]) / old[i] for i in matched]
         row = dict(
+            model=model,
             plan=plan,
             meter=meter,
             week=week,
@@ -57,7 +58,7 @@ def analyse(docs, draws=DRAWS):
             flag=False,
         )
         if len(matched) >= MIN_PAIRS:
-            rng = Random(week + plan + meter)
+            rng = Random(week + model + plan + meter)
             row["ci"] = interval(
                 [median(rng.choices(deltas, k=len(deltas))) for _ in range(draws)], draws
             )
@@ -73,11 +74,11 @@ def report(docs):
     lines = [
         "# Community trends",
         "",
-        "One vote per contributor within a plan and meter. Weeks start Monday GMT.",
-        f"{len(docs)} contributor-weeks received. {thin} plan/meter samples below the coverage threshold.",
+        "One vote per contributor within each model, plan and meter. Weeks start Monday GMT.",
+        f"{len(docs)} contributor-model weeks received. {thin} samples below the coverage threshold.",
         "",
-        "| Week | Plan | Meter | People | Median weighted per 1% | Matched | Paired change | 95% interval | Adjusted p | Result |",
-        "|---|---|---|---:|---:|---:|---:|---:|---:|---|",
+        "| Week | Model | Plan | Meter | People | Median weighted per 1% | Matched | Paired change | 95% interval | Adjusted p | Result |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|",
     ]
     for r in results:
         ci = ("%+.1f%% to %+.1f%%" % r["ci"]) if "ci" in r else "—"
@@ -85,7 +86,7 @@ def report(docs):
         p = f"{r['adjusted']:.4g}" if "adjusted" in r else "—"
         label = "Signal" if r["flag"] else ("No signal" if "ci" in r else "Exploratory")
         lines.append(
-            f"| {r['week']} | {r['plan']} | {r['meter']} | {r['n']} | {r['median']:,.0f} | "
+            f"| {r['week']} | {r['model']} | {r['plan']} | {r['meter']} | {r['n']} | {r['median']:,.0f} | "
             f"{r['paired']} | {change} | {ci} | {p} | {label} |"
         )
     if not results:

@@ -6,6 +6,7 @@ from random import Random
 from xml.sax.saxutils import escape
 
 from .collect import stamp
+from .models import MODELS, V1_MODEL, Weights, model_of
 from .stats import compare, group, rate, sums, work_hours
 
 
@@ -78,16 +79,20 @@ def office_table(rows, rng):
 
 
 def describe(rows, issues, start, end):
+    if not rows:
+        raise ValueError("No meter readings in the selected period")
+    model = model_of(rows)
+    cache, output = MODELS[model]
     rng = Random(271828)
     lines = [
-        "# Personal Astra report",
+        f"# Personal report · {model} · standard speed",
         "",
         f"{stamp(start)} to {stamp(end)} GMT, end excluded. Standard speed assumed where absent.",
         "",
         "Only supplied devices are covered. Missing devices, web chats or cloud work can bias the rates. "
         "Check that the inputs cover one account and all its activity.",
         "",
-        "Raw is input plus output. Weighted is uncached input + 0.05 × cached input + 5 × output. "
+        f"Raw is input plus output. Weighted is uncached input + {cache:g} × cached input + {output:g} × output. "
         "Reasoning is included in output. Weighting is a working assumption.",
         "",
         "Intervals use 20,000 resamples of groups of six nearby observations. "
@@ -110,7 +115,7 @@ def describe(rows, issues, start, end):
                 "",
                 f"## {plan} · {meter.replace('_', ' ')}",
                 "",
-                f"{result['calls']:,} Astra calls across {result['points']} percentage points. "
+                f"{result['calls']:,} target calls across {result['points']} percentage points. "
                 f"Raw per 1% **{number(result['raw_rate'])}** (95% interval {bounds(result['raw_ci'])}). "
                 f"Weighted per 1% **{number(result['rate'])}** (95% interval {bounds(result['ci'])}).",
                 "",
@@ -139,7 +144,7 @@ def describe(rows, issues, start, end):
         for reason, n in counts.items():
             cut = [r for r in all_rows if r.reason == reason]
             lines.append(
-                f"- Excluded {n} readings ({reason}), {sum(r.calls for r in cut)} Astra calls "
+                f"- Excluded {n} readings ({reason}), {sum(r.calls for r in cut)} target calls "
                 f"and {sum(r.points for r in cut)} observed points."
             )
         windows = group(data, lambda r: r.window)
@@ -169,8 +174,14 @@ def describe(rows, issues, start, end):
                 lines.append(f"Last versus first window, weighted tokens per point {rel}.")
                 first, last = list(windows.values())[0], list(windows.values())[-1]
                 shifts = [
-                    100 * (sums(last, c, o)["rate"] / sums(first, c, o)["rate"] - 1)
-                    for c, o in ((0.025, 5), (0.1, 5), (0.05, 2.5), (0.05, 10))
+                    100
+                    * (sums(last, Weights(c, o))["rate"] / sums(first, Weights(c, o))["rate"] - 1)
+                    for c, o in (
+                        (cache / 2, output),
+                        (cache * 2, output),
+                        (cache, output / 2),
+                        (cache, output * 2),
+                    )
                 ]
                 lines.append(
                     f"Halving or doubling each weight separately gave {min(shifts):+.1f}% to {max(shifts):+.1f}%."
@@ -202,11 +213,11 @@ def describe(rows, issues, start, end):
                 f"| {day} | {labels[w]} | {d['points']} | {number(d['rate'])} | {bounds(d['ci'])} |"
             )
             daily.append((day, labels[w], d["rate"], d["ci"]))
-        charts[f"{plan}-{meter}"] = chart(plan, meter, daily)
+        charts[f"{plan}-{meter}"] = chart(plan, meter, daily, model)
         lines.extend(["", f"[Daily chart]({plan}-{meter}.svg)"])
     if not totals:
         raise ValueError(
-            "No paired standard Astra tokens and meter readings in the selected period."
+            f"No paired standard {model} tokens and meter readings in the selected period."
         )
     if not any(v["rate"] for v in totals.values()):
         lines.extend(
@@ -230,7 +241,7 @@ def describe(rows, issues, start, end):
     return "\n".join(lines) + "\n", charts
 
 
-def chart(plan, meter, daily):
+def chart(plan, meter, daily, model=V1_MODEL):
     """Static local report. Each plan and meter has its own zero-based scale."""
     high = max([ci[1] if ci else value or 0 for _, _, value, ci in daily] + [1])
     x = lambda v: 250 + 610 * v / high
@@ -249,7 +260,7 @@ def chart(plan, meter, daily):
     label(
         28,
         40,
-        f"{plan}  ·  Weighted Astra tokens per 1% of the {meter.replace('_', '-')} limit",
+        f"{plan}  ·  Weighted {model} tokens per 1% of the {meter.replace('_', '-')} limit",
         28,
     )
     label(

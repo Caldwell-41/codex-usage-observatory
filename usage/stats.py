@@ -29,13 +29,13 @@ def interval(values, draws):
     return quantile(0.025), quantile(0.975)
 
 
-def sums(rows, cache=0.05, output=5):
+def sums(rows, weights=None):
     def total(field):
         return sum(getattr(b, field) for b in rows)
 
     u, c, o = (total(k) for k in ("uncached", "cached", "output"))
     points = total("points")
-    w = u + cache * c + output * o
+    w = weights.tokens(u, c, o) if weights else total("weighted")
     return dict(
         points=points,
         calls=total("calls"),

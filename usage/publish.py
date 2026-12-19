@@ -5,7 +5,17 @@ import json
 import subprocess
 import time
 
-from .data import MAX_BYTES, check_addition, public_path, require, review, validate
+from .data import (
+    MAX_BYTES,
+    NOTICE,
+    check_addition,
+    path_for,
+    public_path,
+    require,
+    review,
+    validate,
+)
+from .models import V1_MODEL
 
 UPSTREAM = "Caldwell-41/codex-usage-observatory"
 
@@ -37,10 +47,15 @@ def publish(raw, existing, request=api):
     doc = validate(raw)
     account = request("user")
     user, number = account["login"], account["id"]
-    path = public_path(doc["week"], number)
+    path = path_for(doc, number)
     check_addition(path, raw, number, existing)
-    if request(f"repos/{UPSTREAM}/contents/{path}", missing=True) is not None:
-        raise ValueError("The upstream repository already has this week for this contributor.")
+    paths = [path]
+    if doc["model"] == V1_MODEL:
+        # An older client or stale checkout may not have seen the other schema yet.
+        paths.append(public_path(doc["week"], number, V1_MODEL, 3 - doc["schema"]))
+    for candidate in paths:
+        if request(f"repos/{UPSTREAM}/contents/{candidate}", missing=True) is not None:
+            raise ValueError("This model and week already exist upstream.")
     repo = f"{user}/{UPSTREAM.split('/')[1]}"
     prefix = f"repos/{repo}"
     if repo.lower() != UPSTREAM.lower():
@@ -57,10 +72,10 @@ def publish(raw, existing, request=api):
             "Expected a fork of this project. Check the fork before retrying.",
         )
     # A stable name also prevents duplicate open submissions on a retry.
-    branch = f"usage-{doc['week']}"
+    branch = f"usage-{doc['model']}-{doc['week']}"
     main = request(f"repos/{UPSTREAM}/git/ref/heads/main")["object"]["sha"]
     request(prefix + "/git/refs", {"ref": "refs/heads/" + branch, "sha": main})
-    title = "Add usage for week of " + doc["week"]
+    title = f"Add {doc['model']} usage for week of {doc['week']}"
     identity = {"name": user, "email": f"{number}+{user}@users.noreply.github.com"}
     request(
         f"{prefix}/contents/{path}",
@@ -79,7 +94,7 @@ def publish(raw, existing, request=api):
             "title": title,
             "head": user + ":" + branch,
             "base": "main",
-            "body": "I reviewed the aggregate measurements and confirm standard Astra speed and device coverage. "
+            "body": "I reviewed the aggregate measurements and confirm standard speed and device coverage. "
             "Please review the validation results and any coverage limitations before merging.",
         },
     )
@@ -92,10 +107,8 @@ def submit(path, existing, publish_now, coverage):
         raw = f.read(MAX_BYTES + 1)
     doc = validate(raw)
     print(review(doc, existing))
+    print(NOTICE)
     print(raw.decode())
-    print(
-        "This publishes dates, plan, usage and activity totals in a public PR linked to your GitHub account."
-    )
     if not publish_now:
         print("Preview only. No GitHub requests made.")
         return

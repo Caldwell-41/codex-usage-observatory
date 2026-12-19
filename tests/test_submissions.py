@@ -21,6 +21,7 @@ from usage.data import (
 )
 from usage.gate import verify
 from usage.meter import Bucket
+from usage.models import V1_MODEL
 from usage.publish import UPSTREAM, publish, submit
 
 W1 = "2025-12-01"
@@ -47,9 +48,9 @@ class Submissions(TestCase):
         with self.assertRaises(ValueError):
             check_addition(path, raw, 33, {})
         with self.assertRaises(ValueError):
-            check_addition(path, raw, 32, {(W1, participant(32)): sample(amount=99)})
+            check_addition(path, raw, 32, {(W1, participant(32), V1_MODEL): sample(amount=99)})
         with self.assertRaises(ValueError):
-            check_addition(path, raw, 32, {(W2, participant(91)): sample(W2)})
+            check_addition(path, raw, 32, {(W2, participant(91), V1_MODEL): sample(W2)})
 
     def test_reject_extra_fields_gaps_and_wrong_types(self):
         doc = sample()
@@ -80,7 +81,7 @@ class Submissions(TestCase):
             with self.assertRaises(ValueError):
                 validate(encode(bad))
         with self.assertRaises(ValueError):
-            validate(encode(doc).replace(b'"schema": 1', b'"schema": 1, "schema": 1'))
+            validate(encode(doc).replace(b'"schema": 2', b'"schema": 2, "schema": 2'))
 
     def test_local_preview_does_not_make_requests(self):
         with (
@@ -105,7 +106,7 @@ class Submissions(TestCase):
             if "/contents/" in path and missing:
                 return None
             if path == "repos/tester/codex-usage-observatory":
-                if len(calls) == 3:
+                if not any(endpoint.endswith("/forks") for endpoint, _ in calls):
                     return None
                 return {"parent": {"full_name": UPSTREAM}}
             if path.endswith("/main"):
@@ -162,9 +163,9 @@ class Community(TestCase):
     def test_paired_signal_and_single_heavy_user(self):
         docs = {}
         for person in range(11):
-            docs[W1, person] = sample(W1, 100000 + person)
-            docs[W2, person] = sample(W2, 80000 + person if person else 15000000)
-        docs[W2, 99] = sample(W2, 5000000)
+            docs[W1, person, V1_MODEL] = sample(W1, 100000 + person)
+            docs[W2, person, V1_MODEL] = sample(W2, 80000 + person if person else 15000000)
+        docs[W2, 99, V1_MODEL] = sample(W2, 5000000)
         rows, thin = analyse(docs, 500)
         self.assertEqual(thin, 0)
         last = rows[-1]
@@ -176,11 +177,11 @@ class Community(TestCase):
     def test_thin_and_small_effect_are_exploratory(self):
         docs = {}
         for person in range(10):
-            docs[W1, person] = sample(W1, 100000 + person)
-            docs[W2, person] = sample(W2, 98000 + person)
+            docs[W1, person, V1_MODEL] = sample(W1, 100000 + person)
+            docs[W2, person, V1_MODEL] = sample(W2, 98000 + person)
         rows, _ = analyse(docs, 500)
         self.assertFalse(rows[-1]["flag"])
-        docs[W1, 0]["spans"].pop()
+        docs[W1, 0, V1_MODEL]["spans"].pop()
         rows, thin = analyse(docs, 500)
         self.assertEqual(thin, 1)
         self.assertEqual(rows[-1]["paired"], 9)

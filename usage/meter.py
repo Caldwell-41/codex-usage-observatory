@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from statistics import median
 
 from .collect import METERS, stamp
+from .models import MODELS, V1_MODEL, model_of
 
 STEP = 600
 
@@ -23,6 +24,7 @@ class Bucket:
     output: int = 0
     segment: int = 0
     reason: str = ""
+    model: str = V1_MODEL
 
     @property
     def day(self):
@@ -34,7 +36,7 @@ class Bucket:
 
     @property
     def weighted(self):
-        return (20 * self.uncached + self.cached + 100 * self.output) / 20
+        return MODELS[self.model].tokens(self.uncached, self.cached, self.output)
 
     @property
     def raw(self):
@@ -51,7 +53,7 @@ def excluded_times(events):
         blocked.update(range(first - STEP, t + 2 * STEP, STEP))
         previous = t
     for e in events:
-        if e.kind == "astra" and (not e.meters or e.plan == "unknown"):
+        if e.kind == "target" and (not e.meters or e.plan == "unknown"):
             t = int(e.time // STEP) * STEP
             blocked.update((t - STEP, t, t + STEP))
     return blocked
@@ -59,14 +61,17 @@ def excluded_times(events):
 
 def measure(events, start, end):
     """Input includes lookback for starting balances and a buffer for mixed models."""
+    if not events:
+        return [], Counter()
+    model = model_of(events)
     blocked = excluded_times(events)
     issues = Counter()
     windows = defaultdict(list)
     for event in events:
         if start <= event.time < end:
             issues[event.kind + " calls"] += event.calls
-            if event.kind == "astra" and (not event.meters or event.plan == "unknown"):
-                issues["unpaired Astra calls"] += event.calls
+            if event.kind == "target" and (not event.meters or event.plan == "unknown"):
+                issues["unpaired target calls"] += event.calls
         for duration, expiry, used in event.meters:
             windows[duration].append((event, expiry, used))
 
@@ -105,9 +110,11 @@ def measure(events, start, end):
                 if event.time >= end:
                     continue
                 t = int(event.time // STEP) * STEP
-                b = slots.setdefault(t, Bucket(event.plan, METERS[duration], expiry, t))
+                b = slots.setdefault(
+                    t, Bucket(event.plan, METERS[duration], expiry, t, model=model)
+                )
                 b.end = max(b.end, used)
-                if event.kind == "astra":
+                if event.kind == "target":
                     b.calls += event.calls
                     b.uncached += event.uncached
                     b.cached += event.cached

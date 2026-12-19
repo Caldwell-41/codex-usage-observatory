@@ -7,14 +7,23 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 
-from .collect import ASTRA, METERS, PLANS
+from .collect import METERS, PLANS
+from .models import MODELS, V1_MODEL, model_of
 from .stats import group, sums
 
 MAX_BYTES = 128 * 1024
 DAYS = timedelta(days=7)
-PATH = re.compile(r"submissions/(\d{4}-\d{2}-\d{2})/([a-f0-9]{24})\.json", re.ASCII)
+PATH = re.compile(
+    r"submissions/(\d{4}-\d{2}-\d{2})/([a-f0-9]{24})(?:\.([a-z0-9.-]+))?\.json", re.ASCII
+)
 FIELDS = {"day", "plan", "meter", "window", "start", "end", "calls", "uncached", "cached", "output"}
-SCHEMA = {"schema": 1, "model": ASTRA, "speed": "standard"}
+NOTICE = (
+    "Public sharing links this activity to your GitHub account. The week, active days, "
+    "model, speed, plan, meter readings, reset sequence, calls and token counts will be public. "
+    "Your GitHub handle, numeric ID in the commit email and stable filename link your weeks. "
+    "A public fork or branch can expose the file even before the PR opens. "
+    "Public copies can persist even if a PR is closed. Review the exact JSON below."
+)
 
 
 def monday(day):
@@ -32,8 +41,13 @@ def participant(number):
     return sha256(f"codex-observatory-v1/{int(number)}".encode()).hexdigest()[:24]
 
 
-def public_path(week, number):
-    return f"submissions/{week}/{participant(number)}.json"
+def public_path(week, number, model=V1_MODEL, schema=2):
+    suffix = "" if schema == 1 else "." + model
+    return f"submissions/{week}/{participant(number)}{suffix}.json"
+
+
+def path_for(doc, number):
+    return public_path(doc["week"], number, doc["model"], doc["schema"])
 
 
 def encode(doc):
@@ -50,6 +64,8 @@ def packet(rows, week):
     retained = [
         b for b in rows if not b.reason and week.isoformat() <= b.day < (week + DAYS).isoformat()
     ]
+    require(retained, "No eligible measurements for this week")
+    model = model_of(retained)
     data = []
     groups = group(retained, lambda b: (b.plan, b.meter))
     for (plan, meter), series in sorted(groups.items()):
@@ -70,7 +86,13 @@ def packet(rows, week):
                     **{k: total[k] for k in ("calls", "uncached", "cached", "output")},
                 )
             )
-    return {**SCHEMA, "week": week.isoformat(), "spans": data}
+    return {
+        "schema": 2,
+        "model": model,
+        "speed": "standard",
+        "week": week.isoformat(),
+        "spans": data,
+    }
 
 
 def validate(raw):
@@ -81,11 +103,16 @@ def validate(raw):
     except (ValueError, RecursionError, OverflowError):
         raise ValueError("Invalid or noncanonical JSON. Regenerate with prepare.") from None
     require(
-        type(doc) is dict and set(doc) == set(SCHEMA) | {"week", "spans"},
+        type(doc) is dict and set(doc) == {"schema", "model", "speed", "week", "spans"},
         "Unexpected top-level fields",
     )
     require(
-        all(type(doc[k]) is type(v) and doc[k] == v for k, v in SCHEMA.items()),
+        type(doc["schema"]) is int
+        and doc["schema"] in (1, 2)
+        and type(doc["model"]) is str
+        and doc["model"] in MODELS
+        and (doc["schema"] != 1 or doc["model"] == V1_MODEL)
+        and doc["speed"] == "standard",
         "Unsupported format, model or speed",
     )
     require(
@@ -165,21 +192,27 @@ def history(root):
     for path in sorted((root / "submissions").glob("*/*.json")):
         match = PATH.fullmatch(path.relative_to(root).as_posix())
         require(match and not path.parent.is_symlink(), "Invalid submission path")
-        week, who = match.groups()
+        week, who, suffix = match.groups()
         doc = read_file(path)
         require(doc["week"] == week, "Date mismatch in file name")
+        require(
+            suffix == (None if doc["schema"] == 1 else doc["model"]), "Model mismatch in file name"
+        )
+        key = week, who, doc["model"]
+        require(key not in docs, "Duplicate participant, model and week")
         marker = digest(doc)
         require(marker not in seen, "Duplicate measurement set")
         seen.add(marker)
-        docs[week, who] = doc
+        docs[key] = doc
     return docs
 
 
 def check_addition(path, raw, author_id, existing):
     doc = validate(raw)
-    require(path == public_path(doc["week"], author_id), "Path must match the author and week")
+    require(path == path_for(doc, author_id), "Path must match the author, model and week")
     require(
-        (doc["week"], participant(author_id)) not in existing, "Already submitted for this week"
+        (doc["week"], participant(author_id), doc["model"]) not in existing,
+        "Already submitted for this model and week",
     )
     require(
         all(digest(doc) != digest(v) for v in existing.values()), "These measurements already exist"
@@ -193,9 +226,9 @@ def series(doc):
         points = sum(r["end"] - r["start"] for r in spans)
         days = len({r["day"] for r in spans if r["end"] > r["start"]})
         u, c, o = (sum(r[k] for r in spans) for k in ("uncached", "cached", "output"))
-        weighted = (20 * u + c + 100 * o) / 20
+        weighted = MODELS[doc["model"]].tokens(u, c, o)
         yield (
-            key,
+            (doc["model"], *key),
             dict(
                 points=points,
                 days=days,
@@ -211,7 +244,9 @@ def series(doc):
 def review(doc, existing):
     from statistics import median
 
-    lines = [f"Week of {doc['week']} GMT. {len(doc['spans'])} daily spans."]
+    lines = [
+        f"{doc['model']} at standard speed. Week of {doc['week']} GMT. {len(doc['spans'])} daily spans."
+    ]
     for key, s in series(doc):
         old = [
             item["rate"]
@@ -222,7 +257,7 @@ def review(doc, existing):
         value = f"{s['rate']:,.0f} weighted tokens per point" if s["rate"] else "no movement"
         verdict = "eligible" if s["eligible"] else "too little activity for trends"
         lines.append(
-            f"{key[0]} {key[1]} / {s['calls']} calls / {s['points']} points / "
+            f"{key[1]} {key[2]} / {s['calls']} calls / {s['points']} points / "
             f"{s['days']} active days / {s['share']:.1%} cached / {value} / {verdict}"
         )
         if s["rate"] and len(old) >= 5 and not 0.5 <= s["rate"] / median(old) <= 2:

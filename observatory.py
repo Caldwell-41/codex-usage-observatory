@@ -12,6 +12,7 @@ from usage.collect import collect, save_private, stamp, timestamp
 from usage.community import report
 from usage.data import (
     DAYS,
+    NOTICE,
     check_addition,
     encode,
     history,
@@ -19,13 +20,14 @@ from usage.data import (
     monday,
     packet,
     participant,
-    public_path,
+    path_for,
     read_file,
     require,
     review,
     validate,
 )
 from usage.meter import measure
+from usage.models import DEFAULT_MODEL, MODELS
 from usage.publish import submit
 from usage.report import describe
 
@@ -42,6 +44,12 @@ def parser():
         ("prepare", "Preview one completed week for review before sharing"),
     ]:
         cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument(
+            "--model",
+            choices=sorted(MODELS),
+            default=DEFAULT_MODEL,
+            help=f"Exact log model ID (default {DEFAULT_MODEL})",
+        )
         cmd.add_argument(
             "--home",
             action="append",
@@ -124,12 +132,10 @@ def community(args):
         who = participant(args.github_id)
         for path in sorted(args.personal.glob("week-*.json")):
             doc = read_file(path)
-            key = doc["week"], who
+            key = doc["week"], who, doc["model"]
             if key in docs:
                 continue
-            check_addition(
-                public_path(doc["week"], args.github_id), encode(doc), args.github_id, docs
-            )
+            check_addition(path_for(doc, args.github_id), encode(doc), args.github_id, docs)
             docs[key] = doc
     output = report(docs)
     if args.stdout:
@@ -162,27 +168,28 @@ def local(args):
     require(roots or args.include, "Add at least one source.")
     # Warm up integer balances across week boundaries and allow a closing Sol buffer.
     read_start, read_end = start - 86400, min(now.timestamp(), end + 3600)
-    events, issues = collect(roots, args.include, read_start, read_end)
+    events, issues = collect(roots, args.include, read_start, read_end, args.model)
     require(events, "No usage events found. Check the requested dates and Codex home.")
     out = directory(args.out)
     if args.command == "export":
-        path = out / f"device-{int(start)}-{int(end)}.jsonl"
-        save_private(path, events, issues, read_start, read_end)
+        path = out / f"device-{args.model}-{int(start)}-{int(end)}.jsonl"
+        save_private(path, events, issues, read_start, read_end, args.model)
         print("Private export, includes precise times. Do not publish.", path)
         return
     rows, counters = measure(events, start, end)
     issues.update(counters)
     print(
-        f"{stamp(start)} to {stamp(end)} GMT. Devices and chat coverage must be checked separately."
+        f"{args.model} · {stamp(start)} to {stamp(end)} GMT. Devices and chat coverage must be checked separately."
     )
     print("Checks:", json.dumps(issues, sort_keys=True))
     if args.command == "prepare":
         raw = encode(packet(rows, args.week))
         doc = validate(raw)
         print(review(doc, history(ROOT)))
+        print(NOTICE)
         print(raw.decode())
         print("Verify dates, plan, totals, device coverage, exclusions and speed before sharing.")
-        dest = out / f"candidate-{args.week}.json"
+        dest = out / f"candidate-{args.model}-{args.week}.json"
         if dest.exists() and not dest.is_symlink() and dest.read_bytes() == raw:
             print("Identical local file already exists.", dest)
         else:
@@ -200,11 +207,11 @@ def local(args):
     if timestamp(str(week)) < start:
         week += DAYS
     while timestamp(str(week + DAYS)) <= end:
-        doc = packet(rows, week)
-        if any(r["end"] > r["start"] for r in doc["spans"]):
+        if any(not r.reason and r.points and str(week) <= r.day < str(week + DAYS) for r in rows):
+            doc = packet(rows, week)
             raw = encode(doc)
             validate(raw)
-            (dest / f"week-{week}.json").write_bytes(raw)
+            (dest / f"week-{week}-{args.model}.json").write_bytes(raw)
         week += DAYS
     print(body)
     print("Private report", dest / "report.md")

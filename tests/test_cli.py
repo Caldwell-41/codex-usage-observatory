@@ -40,7 +40,7 @@ class CLIWorkflow(TestCase):
             cli("export", *dates)
             device = next(dest.glob("device-*.jsonl"))
             output = cli("analyse", *dates, "--include", device)
-            self.assertIn("2 Astra calls across 2 percentage points", output)
+            self.assertIn("2 target calls across 2 percentage points", output)
             self.assertIn("**99**", output)
             report = next(dest.glob("report-*"))
             self.assertTrue((report / "prolite-weekly.svg").is_file())
@@ -54,8 +54,10 @@ class CLIWorkflow(TestCase):
                 "--include",
                 device,
             )
-            packet = dest / "candidate-2025-10-06.json"
-            self.assertEqual(packet.read_bytes(), (report / "week-2025-10-06.json").read_bytes())
+            packet = dest / "candidate-gpt-6.3-astra-2025-10-06.json"
+            self.assertEqual(
+                packet.read_bytes(), (report / "week-2025-10-06-gpt-6.3-astra.json").read_bytes()
+            )
             self.assertNotIn("PRIVATE", packet.read_text())
             self.assertNotIn("sensitive-session", packet.read_text())
             self.assertEqual(json.loads(packet.read_text())["spans"][0]["calls"], 2)

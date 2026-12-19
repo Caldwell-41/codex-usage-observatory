@@ -10,6 +10,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from hashlib import sha256
 
+from .models import DEFAULT_MODEL, MODELS, V1_MODEL
+
 try:
     from compression import zstd
 except ImportError:  # Python < 3.14
@@ -19,7 +21,7 @@ except ImportError:  # Python < 3.14
         zstd = None
 
 UTC = timezone.utc
-ASTRA = "gpt-6.3-astra"
+ASTRA = V1_MODEL
 REVIEW = "codex-auto-review"
 METERS = {10080: "weekly", 300: "five_hour"}
 PLANS = {"plus", "prolite", "pro", "pro_100", "pro_200", "pro_500", "pro_5x", "pro_20x"}
@@ -50,23 +52,26 @@ class Event:
     time: float
     key: str  # local deduplication only, never submitted
     plan: str
-    kind: str  # astra, review, other, reading
+    kind: str  # target, review, other, reading
     calls: int
     uncached: int
     cached: int
     output: int
     meters: tuple  # (duration, expiry, used_percent)
 
+    model: str = V1_MODEL  # selected series, including for excluded activity
+
     def check(self):
         if (
             not isinstance(self.key, str)
             or len(self.key) != 64
             or not math.isfinite(self.time)
-            or self.kind not in {"astra", "review", "other", "reading"}
+            or self.model not in MODELS
+            or self.kind not in {"target", "review", "other", "reading"}
             or self.plan not in PLANS | {"unknown"}
             or not integers([self.calls, self.uncached, self.cached, self.output])
             or (self.kind == "reading") != (self.calls == 0)
-            or (self.kind != "astra" and any((self.uncached, self.cached, self.output)))
+            or (self.kind != "target" and any((self.uncached, self.cached, self.output)))
             or len(self.meters) > 2
             or len({r[0] for r in self.meters}) != len(self.meters)
         ):
@@ -96,7 +101,7 @@ def meter_values(limits):
     return tuple(sorted(rows))
 
 
-def parse_session(path, start, end, issues):
+def parse_session(path, start, end, issues, target):
     previous = model = speed = None
     sid = path.name.split(".jsonl")[0]
     fork = False
@@ -155,7 +160,7 @@ def parse_session(path, start, end, issues):
                         kind = "other"
                     elif model == REVIEW:
                         kind = "review"
-                    elif model != ASTRA or speed not in (None, "default", "standard"):
+                    elif model != target or speed not in (None, "default", "standard"):
                         kind = "other"
                     else:
                         inp, read, out, reasoning, writes = [last.get(k, 0) for k in FIELDS]
@@ -172,7 +177,7 @@ def parse_session(path, start, end, issues):
                             issues["nonzero cache writes"] += 1
                             kind = "other"
                         else:
-                            kind = "astra"
+                            kind = "target"
                             uncached, cached, output = inp - read, read, out
                             if speed is None:
                                 issues["speed not recorded"] += 1
@@ -187,16 +192,32 @@ def parse_session(path, start, end, issues):
                 if kind == "reading" and not meters:
                     continue
                 # Copies of the same session have the same call key, even across machines.
-                ident = [sid, when, total, kind]
+                ident = [
+                    sid,
+                    when,
+                    total,
+                    "astra" if kind == "target" and target == V1_MODEL else kind,
+                ]
                 key = sha256(json.dumps(ident, sort_keys=True).encode()).hexdigest()
                 yield Event(
-                    when, key, plan, kind, int(kind != "reading"), uncached, cached, output, meters
+                    when,
+                    key,
+                    plan,
+                    kind,
+                    int(kind != "reading"),
+                    uncached,
+                    cached,
+                    output,
+                    meters,
+                    target,
                 ).check()
             except (TypeError, ValueError, AttributeError, KeyError, OverflowError):
                 issues["unreadable usage event"] += 1
 
 
-def collect(roots, imports, start, end):
+def collect(roots, imports, start, end, model=DEFAULT_MODEL):
+    if model not in MODELS:
+        raise ValueError("Unsupported model")
     issues = Counter()
     events = {}
 
@@ -220,29 +241,50 @@ def collect(roots, imports, start, end):
                 if not path.name.endswith((".jsonl", ".jsonl.zst", ".jsonl.gz")):
                     issues["unsupported log format"] += 1
                     continue
-                for event in parse_session(path, start, end, issues):
+                for event in parse_session(path, start, end, issues, model):
                     add(event)
     for path in imports:
         with path.open(encoding="utf-8") as stream:
             header = json.loads(next(stream, "{}"))
-            if header.get("format") != "private-v1":
-                raise ValueError("Expected a private export, not a public submission")
+            legacy = header.get("format") == "private-v1"
+            if legacy:
+                if "model" in header:
+                    raise ValueError("Unexpected model field in legacy export")
+                recorded = V1_MODEL
+            elif header.get("format") == "private-v2":
+                recorded = header.get("model")
+            else:
+                raise ValueError("Expected a private device export")
+            if recorded != model:
+                raise ValueError(
+                    "Device export model differs from --model. Re-export for the selected model."
+                )
             issues.update(header["issues"])
             if header["start"] > start or header["end"] < end:
                 issues["partial import coverage"] += 1
             for line in stream:
                 data = json.loads(line)
                 data["meters"] = tuple(tuple(row) for row in data["meters"])
+                if legacy:
+                    if data.get("kind") == "astra":
+                        data["kind"] = "target"
+                    if "model" in data:
+                        raise ValueError("Unexpected model in legacy record")
+                elif data.get("model") != model:
+                    raise ValueError("Device record differs from the selected model")
                 event = Event(**data).check()
                 if start <= event.time < end:
                     add(event)
     return sorted(events.values(), key=lambda x: (x.time, x.key)), issues
 
 
-def save_private(path, events, issues, start, end):
+def save_private(path, events, issues, start, end, model=DEFAULT_MODEL):
+    if model not in MODELS or any(e.model != model for e in events):
+        raise ValueError("Cannot export different models together")
     with path.open("x", encoding="utf-8") as stream:
         print(
-            json.dumps(dict(format="private-v1", issues=issues, start=start, end=end)), file=stream
+            json.dumps(dict(format="private-v2", model=model, issues=issues, start=start, end=end)),
+            file=stream,
         )
         for event in events:
             print(json.dumps(asdict(event), separators=(",", ":")), file=stream)

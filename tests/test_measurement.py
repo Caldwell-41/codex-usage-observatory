@@ -16,11 +16,11 @@ T = int(timestamp("2025-10-06T00:00Z"))
 WEEK = 604800
 
 
-def event(minute, used, *, kind="astra", reset=T + WEEK, hour=None, model_plan="plus", calls=1):
+def event(minute, used, *, kind="target", reset=T + WEEK, hour=None, model_plan="plus", calls=1):
     meters = [(10080, reset, used)]
     if hour:
         meters.append((300, *hour))
-    tokens = (50, 100, 9) if kind == "astra" else (0, 0, 0)
+    tokens = (50, 100, 9) if kind == "target" else (0, 0, 0)
     return Event(T + minute * 60, "a" * 64, model_plan, kind, calls, *tokens, tuple(meters))
 
 
@@ -97,7 +97,7 @@ class ReadLogs(TestCase):
                 jsonl().replace('"model":', '"service_tier":"fast","model":')
             )
             events, issues = collect([root], [], T, T + 900)
-            self.assertEqual(sum(e.kind == "astra" for e in events), 0)
+            self.assertEqual(sum(e.kind == "target" for e in events), 0)
             self.assertEqual(sum(e.kind == "other" for e in events), 2)
 
     def test_nonzero_writes_quarantined(self):
