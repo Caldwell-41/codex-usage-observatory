@@ -32,7 +32,9 @@ def adjust(tests):
         floor = max(floor, min(1.0, (len(tests) - i) * test["p"]))
         test["adjusted"] = floor
         lo, hi = test["ci"]
-        test["flag"] = abs(test["change"]) >= MATERIAL and (hi < 0 or lo > 0) and floor <= 0.05
+        test["flag"] = (
+            round(abs(test["change"]), 12) >= MATERIAL and (hi < 0 or lo > 0) and floor <= 0.05
+        )
 
 
 @lru_cache(maxsize=128)
@@ -63,7 +65,8 @@ def mean_interval(values, draws):
 
 
 def _change(before, after):
-    return 100 * (after - before) / before
+    # Remove floating-point dust at ties before the sign test and at the 10% boundary.
+    return round(100 * (after - before) / before, 12)
 
 
 def _paired(changes, draws, tests=None):
@@ -193,7 +196,7 @@ def summary(docs, draws=DRAWS):
             follow["confirmed"] = (
                 previous["flag"]
                 and follow["flag"]
-                and abs(follow["initial"]) >= MATERIAL
+                and round(abs(follow["initial"]), 12) >= MATERIAL
                 and previous["change"] * follow["change"] > 0
                 and follow["initial"] * follow["change"] > 0
             )

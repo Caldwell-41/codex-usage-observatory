@@ -149,6 +149,19 @@ class MatchedCommunity(TestCase):
         self.assertEqual(small["paired"], 9)
         self.assertNotIn("ci", small)
 
+    def test_exact_ten_percent_is_material_in_both_directions(self):
+        # $0.088 vs $0.080 per point can look like 9.999999999999993%.
+        for amount, expected, signal in [
+            (440000, 10, True),
+            (360000, -10, True),
+            (439996, 9.999, False),
+        ]:
+            with self.subTest(amount=amount):
+                docs = {(W1, i, ALL): week({ASTRA: 100000, SOL: amount}) for i in range(10)}
+                (row,) = summary(docs, 200)["comparisons"]
+                self.assertEqual(row["flag"], signal)
+                self.assertAlmostEqual(row["change"], expected)
+
     def test_all_pairs_share_a_correction_separate_from_the_time_tests(self):
         # Every one of 28 contrasts has 10 positive differences. Adjusting all
         # 28 comparisons changes the unadjusted 0.00195 to just over 0.05.
