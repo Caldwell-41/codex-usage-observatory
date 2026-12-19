@@ -137,21 +137,19 @@ The chart generator requires a clean Git submissions directory. It refuses untra
 
 ## Where rules live
 
-Change the decision in its owner and check the affected callers. Use synthetic data for each check.
-
-| Decision | Owner | Where agreement matters | Example to test |
-|---|---|---|---|
-| Model, speed and input band | [Registry](usage/models.py) and [collector](usage/collect.py) | Live collection and imported device exports | 272,000 versus 272,001 input tokens including cache reads |
-| Which calls explain a meter increase | [Meter](usage/meter.py) | [Personal rates](usage/report.py) and [weekly records](usage/data.py) | Two models share one increase, or a stale reading follows a reset |
-| Public fields and eligibility | [Validator and series](usage/data.py) | Local preview, [PR gate](usage/gate.py) and [community report](usage/community.py) | 19 versus 20 points and one versus two days with movement |
-| Consent and upload | [Publisher](usage/publish.py) | [CLI](observatory.py) and the contributor’s approved file | Missing or changed checksum stops before a network request |
-| API value | [Price snapshots](usage/pricing.py) | Weekly totals and same-account model pairs | Unknown request size excludes the whole rate from pricing |
-| Changes and uncertainty | [Community statistics](usage/community.py) | JSON, Markdown and [gallery](usage/gallery.py) | A later week cannot reverse an earlier verdict by adding tests |
-| Public presentation | [Gallery](usage/gallery.py) and [SVG renderer](usage/charts.py) | README, full tables and [Verify](.github/workflows/checks.yml) | Nine versus ten people, newest week too thin, or a hand-edited chart |
+| Decision and owner | Check together | Synthetic case |
+|---|---|---|
+| Model, speed and size · [registry](usage/models.py), [collector](usage/collect.py) | Live and imported calls | 272,000 vs 272,001 input tokens including cache |
+| [Meter attribution](usage/meter.py) | [Personal](usage/report.py) and [weekly](usage/data.py) rates | Shared increase or stale reading after reset |
+| [Fields and eligibility](usage/data.py) | Preview, [gate](usage/gate.py), [report](usage/community.py) | 19 vs 20 points, movement on one vs two days |
+| [Publication](usage/publish.py) | [CLI](observatory.py) and approved file | Missing or changed checksum blocks network access |
+| [API prices](usage/pricing.py) | Weekly totals and matched pairs | Unknown size excludes entire rate from pricing |
+| [Statistics](usage/community.py) | JSON, Markdown, [gallery](usage/gallery.py) | Later weeks preserve earlier verdicts |
+| [Gallery](usage/gallery.py) and [SVG](usage/charts.py) | README, tables, [Verify](.github/workflows/checks.yml) | Nine vs ten people, sparse latest week, edited SVG |
 
 ## Maintainer review
 
-1. Require **Verify** against the latest `main` before merging. Confirm a measurement PR adds one ordinary JSON file, uses the CC0 release terms and changes nothing else. Inspect the diff and workflow before approving a first-time contributor's run. The gate checks the proposed merge blob using the base validator. Do not rely on a check whose workflow the PR also modifies.
-2. Check the author key, completed week, coverage and validation summary. Validation enforces canonical encoding, size (1 MiB), allowed fields and model IDs, integer bounds, size bands, ordering, meter movement, resets and duplicate histories. An isolated span averaging at least 10 percentage points per call prompts a coverage check, even without historical data. This is a review cue only. With five eligible historical records, rates outside half to twice the series median also get a review note. Investigate missing devices, mixed accounts, speeds and implausible rates without requesting raw logs.
-3. Only the maintainer merges reviewed data. Matching measurement sets, including whole files relabelled under another model or week, are blocked. Near-duplicates and multiple identities need judgement. Passing validation cannot prove the logs are authentic or complete.
-4. Refresh local `main` and run `python3 observatory.py community`. Report eligible counts, matched counts and uncertainty. Record the repository revision alongside any released analysis. Keep private exports, reports, personal graphs and posts outside Git.
+1. Require **Verify** against current `main`. A measurement PR adds one regular, non-executable CC0 JSON file and nothing else. Inspect the diff and workflow before approving first-time runs. The trusted base validator checks the proposed merge. Never trust a workflow changed by the submission.
+2. Review author key, completed week, coverage and validation summary. The [validator](usage/data.py) checks canonical encoding, size (1 MiB), fields, models, integer bounds, size bands, ordering, meter movement, resets and duplicates.
+3. Investigate isolated spans averaging at least 10 points per call, even without history. With five or more eligible past records, also check rates below half or above twice the series median. Check devices, account mixing and speeds without requesting logs. These warnings alone do not disqualify a submission. Exact repeats across weeks or models are blocked. Watch for near-duplicates and multiple identities. Validation cannot prove authenticity or completeness.
+4. Only the owner merges reviewed data. Refresh `main`, run `python3 observatory.py community` and report eligible and matched counts, uncertainty and revision. Keep private material outside Git.

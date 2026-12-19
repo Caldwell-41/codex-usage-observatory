@@ -2,7 +2,9 @@
 
 **How many tokens does 1% of my Codex limit buy? Has that changed?**
 
-Run a private report from your Codex logs. You'll see raw and weighted tokens per percentage point, resets and uncertainty for each model and plan. Weekly and five-hour limits appear separately. You can also contribute a completed week to the community dataset.
+**One point is 1% of a limit.** Codex logs how much of each limit you've used as a whole percentage (`used_percent`). If your weekly usage goes from 34% to 37%, you've used **3 percentage points**. If that work took 4.2 million weighted tokens, divide by 3 to get **1.4 million weighted tokens per 1%**.
+
+Run a private report to see your raw and [weighted tokens](#read-the-results) per point, resets and uncertainty for each model and plan. Weekly and five-hour limits appear separately. You can also contribute a completed week to the community dataset.
 
 This is an independent project. OpenAI's included subscription formula is unknown. The tool measures what happened on the accounts that took part.
 
@@ -44,13 +46,13 @@ python3 observatory.py analyse --model gpt-6.2-sol --days 21
 
 ### Read the results
 
-**One percentage point means 1% of a limit.** Codex records the percentage used in `used_percent`. A move from 34% to 37% uses three points. If those three points covered 4.2 million tokens, that works out to 1.4 million tokens per 1%. We add the increases within each allowance, so the total can exceed 100 after a reset.
+**Why can I see more than 100 points?** We add up increases on each meter across resets. If you use 70 points of your weekly limit, then another 40 after it resets, the report counts 110 weekly points. The same work can move the five-hour meter too, so we never add the two meters together.
 
 - **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
 - **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
 - **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
 - **Speed** comes from Codex settings when available. Fast and other nonstandard tiers stay out of Standard estimates. Missing speed is labelled `unrecorded` and provisionally treated as Standard.
-- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence. Never add the two meters together.
+- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence.
 
 If no data appears, check `CODEX_HOME` or pass `--home /path/to/.codex`. Python 3.14+ reads Zstandard archives directly. On older Python versions, install `zstandard` in a virtual environment for compressed sessions. Install `tzdata` there if working-hour comparisons are unavailable.
 
@@ -131,7 +133,9 @@ For a private report only, ask the agent to stop after analysis. For a single mo
 
 Each dot shows the **average weighted tokens per 1%** that week. M means million. Each person counts once, regardless of how much they used. Each model has its own vertical scale. The dashed line averages the weekly means on that row. The date beside the mean and median tells you the latest week with enough people for that model.
 
-To count towards a dot, someone must use at least 20 percentage points across at least two days on that model, plan and limit. Each dot needs ten qualifying people. An unusually high rate can pull the mean above the median. The bars show approximate 95% intervals, which can be too narrow with small or uneven samples.
+Each dot needs at least ten qualifying accounts. For each account, we need to trace at least 20 points to that model alone on the same plan and limit, with the meter rising on at least two days. We chose 20 because a one-point difference is 5% of a 20-point total, compared with 20% of a five-point total.
+
+An unusually high rate can pull the mean above the median. The bars show approximate 95% intervals, which can be too narrow with small or uneven samples.
 
 The [trend analysis](METHODS.md#when-to-call-a-change-meaningful) compares the same people over one and two weeks. A signal needs at least ten matched people, a median change of at least 10% and two statistical checks. Two 9% drops compound to a 17.2% drop, so a two-week signal can appear without a one-week signal. We also check whether a one-week signal held up the following week.
 
