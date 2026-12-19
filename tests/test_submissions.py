@@ -25,7 +25,7 @@ from usage.data import (
 from usage.gate import verify
 from usage.meter import Bucket
 from usage.models import V1_MODEL
-from usage.publish import UPSTREAM, publish, submit
+from usage.publish import UPSTREAM, pr_title, publish, submit
 
 W1 = "2025-12-01"
 W2 = "2025-12-08"
@@ -173,6 +173,16 @@ class Submissions(TestCase):
             publish(encode(sample()), {}, "personal", fake)
         self.assertEqual(calls, [("user", None)])
 
+    def test_pr_title_uses_first_and_last_covered_dates(self):
+        for start, days, expected in (
+            ("2026-11-28", list(range(21)), "from 28 Nov to 18 Dec 2026"),
+            ("2025-12-30", [0, 1, 5], "from 30 Dec 2025 to 4 Jan 2026"),
+            ("2026-01-04", [0], "on 4 Jan 2026"),
+        ):
+            with self.subTest(start=start):
+                doc = dict(schema=4, start=start, days=days)
+                self.assertEqual(pr_title("Caldwell-41", doc), f"Caldwell-41: Codex usage {expected}")
+
     def test_publish_uses_one_file_on_a_fork_and_no_local_git_changes(self):
         calls = []
 
@@ -196,7 +206,7 @@ class Submissions(TestCase):
 
         raw = encode(sample())
         with redirect_stdout(StringIO()):
-            self.assertEqual(publish(raw, {}, "tester", fake), "https://example.org/pr")
+            self.assertEqual(publish(raw, {}, "TeStEr", fake), "https://example.org/pr")
         uploads = [(p, d) for p, d in calls if d and "content" in d]
         self.assertEqual(len(uploads), 1)
         path, content = uploads[0]
@@ -204,6 +214,7 @@ class Submissions(TestCase):
             path, "repos/tester/codex-usage-observatory/contents/" + public_path(W1, 44)
         )
         self.assertEqual(base64.b64decode(content["content"]), raw)
+        self.assertEqual(calls[-1][1]["title"], "tester: Codex usage from 1 Dec to 7 Dec 2025")
         self.assertEqual(calls[-1][1]["head"], "tester:" + content["branch"])
         self.assertEqual(calls[-1][1]["base"], "main")
         self.assertIn("CC0 1.0", calls[-1][1]["body"])

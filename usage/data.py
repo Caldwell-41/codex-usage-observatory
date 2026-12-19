@@ -23,6 +23,7 @@ TOO_LARGE = (
 )
 DAY = timedelta(days=1)
 WEEK = 7 * DAY
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 MAX_DAYS = 21
 PATH = re.compile(
     r"submissions/(\d{4}-\d{2}-\d{2})/([a-f0-9]{24})(?:\.([a-z0-9.-]+))?\.json", re.ASCII
@@ -60,6 +61,10 @@ def first_day(doc):
 def dates(doc):
     start = date.fromisoformat(first_day(doc))
     return [start + DAY * i for i in doc.get("days", range(7))]
+
+
+def stamp(day, year=False):
+    return f"{day.day} {MONTHS[day.month - 1]}" + (f" {day.year}" if year else "")
 
 
 def covered(existing, who):
