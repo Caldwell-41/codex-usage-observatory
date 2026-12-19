@@ -22,9 +22,9 @@ The weekly limit reset partway through 14 and 18 December. The last period was i
 | 18 Dec | 30 | 1.39M |
 | **Overall** | **186** | **1.38M** |
 
-The mean is total weighted tokens divided by total points. The [worked example](../README.md#methodology-v1) explains the rounding and limitations.
+The mean is total weighted tokens divided by total points. The [worked example](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/README.md#methodology-v1) explains the rounding and limitations.
 
-[How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)
+[How to contribute](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/README.md#contribute-one-week) · [Methods and limitations](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/METHODS.md)
 
 ---
 

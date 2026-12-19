@@ -31,12 +31,6 @@ jobs:
           git fetch --no-tags --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "refs/pull/${PR_NUMBER}/merge"
           test "$(git rev-parse FETCH_HEAD)" = "$HEAD_COMMIT"
           python3 -m usage.gate
-          # A calculation change can leave the published charts stale without touching media/.
-          gallery_inputs=$(git diff --name-only --no-renames "$BASE" "$HEAD_COMMIT" -- \
-            media observatory.py usage .github/workflows/checks.yml)
-          if [ -n "$gallery_inputs" ]; then
-            echo "gallery=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Check out code changes for tests
         if: steps.gate.outputs.kind == 'code'
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -46,13 +40,23 @@ jobs:
         run: |
           python3 -m unittest discover -s tests -v
           python3 observatory.py community --stdout
-      - name: Verify generated media against committed submissions
-        if: steps.gate.outputs.kind == 'code' && steps.gate.outputs.gallery == 'true'
-        run: python3 observatory.py charts --check
-      - name: Regenerate the gallery after merges
-        if: github.event_name == 'push'
+      - name: Build and check the gallery
         run: |
+          # Published media belongs only on the charts branch.
+          test -z "$(git ls-files -- media)"
           python3 observatory.py charts
-          if [ -n "$(git status --porcelain -- media/)" ]; then
-            echo 'New community charts are ready for review. Run `python3 observatory.py charts` on main and submit media/ separately.' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          python3 observatory.py charts --check
+
+  publish:
+    name: Publish community charts
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'Caldwell-41/codex-usage-observatory'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    concurrency: publish-community-charts
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Publish verified charts from the merged commit
+        run: bash .github/publish-charts.sh

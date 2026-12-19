@@ -9,6 +9,7 @@
 !/tests/
 !/tests/test_*.py
 !/.github/
+!/.github/publish-charts.sh
 !/.github/CODEOWNERS
 !/.github/pull_request_template.md
 !/.github/workflows/
@@ -20,6 +21,6 @@
 !/LICENSE
 !/DATA-LICENSE
 
-!/media/
-!/media/README.md
-!/media/community-*.svg
+!/tests/example-gallery/
+!/tests/example-gallery/README.md
+!/tests/example-gallery/community-*.svg
