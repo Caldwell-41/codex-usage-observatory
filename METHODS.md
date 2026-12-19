@@ -126,7 +126,9 @@ git diff -- media/
 git status --short -- media/
 ```
 
-Review the generated files in `media/` and open a **separate code PR** for that directory. A submission PR must still contain only its single JSON file. The command never pushes or opens a PR. It uses the current local checkout, so verify the branch and revision before release. Every PR that changes `media/` runs `charts --check` in Verify against the proposed merge. Data-only PRs retain the trusted base validation path. The gallery commit preserves the estimates and decisions published at that revision.
+Review the generated files in `media/` and open a **separate code PR** for that directory. A submission PR must still contain only its single JSON file. It uses the trusted base validator. The chart command runs locally and never pushes or opens a PR.
+
+For changes to `observatory.py`, `usage/`, `media/` or the [workflow](.github/workflows/checks.yml) itself, **Verify** runs `charts --check` on the proposed merge. It regenerates the gallery in memory and fails if the saved files differ. If a calculation or display change affects the result, run `python3 observatory.py charts`, review the differences and include the updated files in the same code PR. The gallery commit preserves the estimates and decisions published at that revision.
 
 The chart generator requires a clean Git submissions directory. It refuses untracked or modified files and Git index flags that can hide changes (`skip-worktree` and `assume-unchanged`). It reads validated v3 CC0 files only and accepts no private paths, exports or personal overlays. Running `community --personal` cannot change the gallery. Only generated files carry the marker that permits refreshing or retiring an old chart. Each chart has wide and narrow versions in light and dark colours. The accompanying table gives sample sizes and available estimates.
 

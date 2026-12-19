@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from test_comparisons import ALL, ASTRA, SOL, W1, W2, W3, W4, week
@@ -264,6 +265,10 @@ class Charts(TestCase):
                 public_charts(root, check=True)
             self.assertEqual((gallery / "community-light.svg").read_bytes(), status)
             public_charts(root)
+            # A new calculation alone can make the saved chart stale.
+            with patch("usage.models.Weights.tokens", return_value=26_000_000):
+                with self.assertRaisesRegex(ValueError, "out of date"):
+                    public_charts(root, check=True)
             public_charts(root, check=True)
             content = "".join(f.read_text() for f in gallery.iterdir())
             self.assertIn("Sol 6.2", content)

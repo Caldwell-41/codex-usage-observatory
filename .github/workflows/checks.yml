@@ -31,8 +31,10 @@ jobs:
           git fetch --no-tags --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "refs/pull/${PR_NUMBER}/merge"
           test "$(git rev-parse FETCH_HEAD)" = "$HEAD_COMMIT"
           python3 -m usage.gate
-          media=$(git diff --name-only --no-renames "$BASE" "$HEAD_COMMIT" -- media)
-          if [ -n "$media" ]; then
+          # A calculation change can leave the published charts stale without touching media/.
+          gallery_inputs=$(git diff --name-only --no-renames "$BASE" "$HEAD_COMMIT" -- \
+            media observatory.py usage .github/workflows/checks.yml)
+          if [ -n "$gallery_inputs" ]; then
             echo "gallery=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Check out code changes for tests
