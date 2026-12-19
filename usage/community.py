@@ -8,14 +8,14 @@ from math import comb
 from random import Random
 from statistics import fmean, median
 
-from .data import DAYS, series
+from .data import DAY, WEEK, dates, series, windows
 from .models import MODELS
 from .pricing import REFERENCE
 from .stats import DRAWS, interval
 
 MIN_PAIRS = 10
 MATERIAL = 10.0
-METHOD = "community-v2"
+METHOD = "community-v3"
 
 
 def sign_test(changes):
@@ -84,11 +84,11 @@ def _weekly(model, plan, meter, weeks, draws, tests):
     rows = []
     base = None
     for week, now in sorted(weeks.items()):
-        monday = date.fromisoformat(week)
-        previous = weeks.get(str(monday - DAYS), {})
+        start_date = date.fromisoformat(week)
+        previous = weeks.get(str(start_date - WEEK), {})
         common = previous.keys() & now.keys()
-        # Only the current collector can contribute to a published signal.
-        matched = [i for i in common if previous[i]["v3"] and now[i]["v3"]]
+        # Only comparable collectors can contribute to a published signal.
+        matched = [i for i in common if previous[i]["comparable"] and now[i]["comparable"]]
         changes = [_change(previous[i]["rate"], now[i]["rate"]) for i in matched]
         row = _paired(changes, draws, tests[week])
         row.update(
@@ -96,9 +96,13 @@ def _weekly(model, plan, meter, weeks, draws, tests):
             plan=plan,
             meter=meter,
             week=week,
+            ending=str(start_date + 6 * DAY),
             n=len(now),
             incompatible=len(common) - len(matched),
         )
+        daily = [v["daily"] for v in now.values() if v.get("daily") is not None]
+        row["daily_n"] = len(daily)
+        row["daily_mean"] = fmean(sorted(daily)) if daily else None
         priced = [v for v in now.values() if v["api"] is not None]
         row["priced"] = len(priced)
         for field, label in (
@@ -119,7 +123,7 @@ def _weekly(model, plan, meter, weeks, draws, tests):
 
         # This is a descriptive, fixed reference. A change of participants alone
         # must never look like a change in the subscription.
-        current = {i: v["rate"] for i, v in now.items() if v["v3"]}
+        current = {i: v["rate"] for i, v in now.items() if v["comparable"]}
         if base is None and len(current) >= MIN_PAIRS:
             base = week, current
         if base:
@@ -132,12 +136,12 @@ def _weekly(model, plan, meter, weeks, draws, tests):
 
         # Pre-compute every eligible two-week check before applying Holm. A flat
         # week after a drop can confirm that drop without another fall.
-        old = weeks.get(str(monday - 2 * DAYS), {})
-        returning = [i for i in matched if i in old and old[i]["v3"]]
+        old = weeks.get(str(start_date - 2 * WEEK), {})
+        returning = [i for i in matched if i in old and old[i]["comparable"]]
         if len(returning) >= MIN_PAIRS:
             deltas = [_change(old[i]["rate"], now[i]["rate"]) for i in returning]
             follow = _paired(deltas, draws, tests[week])
-            follow["week"] = str(monday - 2 * DAYS)
+            follow["week"] = str(start_date - 2 * WEEK)
             follow["initial"] = median(
                 _change(old[i]["rate"], previous[i]["rate"]) for i in returning
             )
@@ -178,24 +182,34 @@ def summary(docs, draws=DRAWS, *, private=False):
     series_groups = defaultdict(lambda: defaultdict(dict))
     by_week = defaultdict(lambda: defaultdict(dict))
     thin = 0
-    for (week, who, _), doc in docs.items():
-        for (model, plan, meter), item in series(doc):
-            if not item["eligible"]:
+    observed = set()
+    for who, week, doc, models in windows(docs):
+        daily = {}
+        if doc["schema"] == 4:
+            last = [r for r in doc["spans"] if r["day"] == 6]
+            daily = dict(series(dict(schema=4, spans=last)))
+        observed.add((week, who))
+        for key, item in series(doc):
+            model, plan, meter = key
+            if model not in models or not item["eligible"]:
                 thin += 1
                 continue
-            item["v3"] = doc["schema"] >= 3
-            series_groups[model, plan, meter][week][who] = item
+            item["comparable"] = doc["schema"] >= 3
+            item["daily"] = daily.get(key, {}).get("rate")
+            series_groups[key][week][who] = item
             by_week[plan, meter, week][model][who] = item
-    # A new calendar week cannot increase the test count for an earlier decision.
+    # Adjust within each ending date, independently of future data.
     rows, tests = [], defaultdict(list)
     for key, weeks in sorted(series_groups.items()):
         rows.extend(_weekly(*key, weeks, draws, tests))
     for family in tests.values():
         adjust(family)
-    for index, row in enumerate(rows):
+    lookup = {(r["model"], r["plan"], r["meter"], r["week"]): r for r in rows}
+    for row in rows:
         follow = row.get("follow_up")
         if follow:
-            previous = rows[index - 1]
+            prior = str(date.fromisoformat(row["week"]) - WEEK)
+            previous = lookup[row["model"], row["plan"], row["meter"], prior]
             follow["prior_signal"] = previous["flag"]
             follow["confirmed"] = (
                 previous["flag"]
@@ -209,8 +223,9 @@ def summary(docs, draws=DRAWS, *, private=False):
         private=private,
         api_prices=REFERENCE,
         draws=draws,
-        through_week=max((w for w, _, _ in docs), default=None),
-        contributor_weeks=len({(w, person) for w, person, _ in docs}),
+        rolling=any(d["schema"] == 4 for d in docs.values()),
+        through_day=max((str(dates(d)[-1]) for d in docs.values()), default=None),
+        contributor_weeks=len(observed),
         thin=thin,
         weekly=rows,
         comparisons=_comparisons(by_week, draws),
@@ -269,19 +284,19 @@ def two_week_result(follow):
 def report(docs, *, private=False):
     data = summary(docs, private=private)
     rows = data["weekly"]
-    lines = ["**Private comparison. May include unsubmitted weeks.**", ""] if private else []
+    lines = ["**Private comparison. May include unsubmitted dates.**", ""] if private else []
     lines += [
         "# Community trends",
         "",
         (
-            f"{data['contributor_weeks']} contributor-weeks received. "
-            f"{data['thin']} model, plan and meter samples fell below 20 points or two active days."
+            f"{data['contributor_weeks']} complete seven-day account windows. "
+            f"{data['thin']} samples lacked model coverage, 20 points or two active days."
         ),
-        f"Method `{METHOD}`. Weeks start Monday GMT. Weekly and five-hour limits are separate.",
+        f"Method `{METHOD}`. Seven-day windows use GMT. Weekly and five-hour limits are separate.",
     ]
     if not rows:
         return "\n".join(
-            lines + ["", "No eligible contributor-weeks yet. No trend can be inferred.", ""]
+            lines + ["", "No eligible seven-day windows yet. No trend can be inferred.", ""]
         )
 
     lines += [
@@ -296,7 +311,7 @@ def report(docs, *, private=False):
             "All three omit people with unknown request sizes or missing prices for that model and week."
         ),
         "",
-        "| Week | Model | Plan | Meter | People | Raw tokens | Weighted tokens | Mean weighted | Priced | API USD | Mean API USD | Short rates only |",
+        "| Starting GMT | Model | Plan | Meter | People | Raw tokens | Weighted tokens | Mean weighted | Priced | API USD | Mean API USD | Short rates only |",
         "|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for r in rows:
@@ -311,10 +326,10 @@ def report(docs, *, private=False):
         "",
         (
             "Each change compares the same people in two weeks. A negative change means fewer tokens. "
-            "The baseline is the first week with 10 eligible v3 contributors for that series."
+            "The baseline is the first week with 10 eligible v3 or v4 contributors for that series."
         ),
         "",
-        "| Week | Model | Plan | Meter | Matched | From previous week | Result | Baseline | Matched to baseline | From baseline |",
+        "| Starting GMT | Model | Plan | Meter | Matched | From previous week | Result | Baseline | Matched to baseline | From baseline |",
         "|---|---|---|---|---:|---:|---|---|---:|---:|",
     ]
     for r in rows:
@@ -324,13 +339,26 @@ def report(docs, *, private=False):
             f"| {_scope(r)} | {r['paired']} | {_delta(r)} | {_verdict(r)} | {comparison} |"
         )
 
+    if data["rolling"]:
+        lines += [
+            "", "### Daily observations", "",
+            "Daily values include only accounts eligible for the seven days ending on that date "
+            "with isolated movement that day. Adjacent seven-day windows share six days.", "",
+            "| Day GMT | Model | Plan | Meter | Accounts | Mean weighted tokens per 1% |",
+            "|---|---|---|---|---:|---:|",
+        ]
+        for r in rows:
+            lines.append(
+                f"| {r['ending']} | {r['model']} | {r['plan']} | {r['meter']} | "
+                f"{r['daily_n']} | {quantity(r, 'daily_mean')} |"
+            )
     skipped = sum(r["incompatible"] for r in rows)
     if skipped:
         lines += [
             "",
             (
                 f"Excluded {skipped} comparisons involving older speed detection. "
-                "Weekly levels still include those observations. Signals use v3 measurements only."
+                "Weekly levels still include those observations. Signals use v3 and v4 measurements only."
             ),
         ]
     checks = [r for r in rows if "follow_up" in r]
@@ -344,7 +372,7 @@ def report(docs, *, private=False):
                 "Two smaller moves can add up to a signal. A repeated signal also confirms the prior week’s shift."
             ),
             "",
-            "| End week | Model | Plan | Meter | Start week | Matched | Change | Adjusted p | Result |",
+            "| Last window starts | Model | Plan | Meter | First window starts | Matched | Change | Adjusted p | Result |",
             "|---|---|---|---|---|---:|---:|---:|---|",
         ]
         for r in checks:
@@ -367,7 +395,7 @@ def report(docs, *, private=False):
     if data["comparisons"]:
         lines += [
             "",
-            "| Week | Model | Plan | Meter | Reference | Priced / both | API value difference | Short rates only | Result |",
+            "| Starting GMT | Model | Plan | Meter | Reference | Priced / both | API value difference | Short rates only | Result |",
             "|---|---|---|---|---|---:|---:|---:|---|",
         ]
         for r in data["comparisons"]:
@@ -384,7 +412,7 @@ def report(docs, *, private=False):
             "a median difference of at least 10%, a 95% interval excluding zero and a Holm-adjusted "
             "sign-test p-value at most 0.05. We adjust separately for each ending week, "
             "once for time comparisons and once for model pairs. Baseline and short-rate checks are descriptive. "
-            "Looking across many weeks increases the chance of a false alarm. Only a repeat in the following week corroborates a weekly signal. "
+            "Looking across overlapping dates increases the chance of a false alarm. Only a repeat in the following week corroborates a weekly signal. "
             "These voluntary reports cannot establish the subscription formula or a change in policy."
         ),
     ]

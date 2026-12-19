@@ -10,7 +10,7 @@
 
 Counting prompts or hours can’t reliably tell us whether the same work uses more of a Codex limit over time. We pair logged tokens with increases in the usage meter to estimate **how many weighted tokens 1% covers** for each supported OpenAI model, plan and limit.
 
-This is a first attempt. The method may have flaws, and we’ll improve it as we learn. Anyone can use the [MIT-licensed code](LICENSE) and public v3 measurements released under [CC0](DATA-LICENSE) to reproduce the community analysis and explore new questions as the sample grows.
+This is a first attempt. The method may have flaws, and we’ll improve it as we learn. Anyone can use the [MIT-licensed code](LICENSE) and public v3 and v4 measurements released under [CC0](DATA-LICENSE) to reproduce the community analysis and explore new questions as the sample grows.
 
 <picture>
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
@@ -35,8 +35,8 @@ Read the dots from left to right. **Up** means more weighted tokens for the same
 <summary><strong>What do the dots and lines mean?</strong></summary>
 
 - **In the one-account example**, vertical lines mark resets. A reset splits a day, so its date appears in both periods. The dashed line shows the mean across all 186 percentage points. Whole-number meter readings make small differences hard to interpret.
-- **In community results**, each dot shows a weekly average. The number below it counts the accounts. A hollow dot means fewer than ten. A gap means no eligible data.
-- **The dashed line across weekly dots** gives each week equal weight, even when more people contributed in one week. Vertical bars through the dots show approximate 95% intervals when available. Longer bars mean more uncertainty.
+- **In community results**, each dot averages the seven days ending on that date. Neighbouring dots share six days. The number below it counts the accounts. A hollow dot means fewer than ten. A gap means no eligible data.
+- **The dashed line** gives each dot equal weight, even when the account counts differ. Vertical bars through the dots show approximate 95% intervals when available. Longer bars mean more uncertainty.
 
 </details>
 
@@ -50,7 +50,7 @@ A token is a small piece of text or code. Codex can reuse text it has already re
 <details>
 <summary><strong>Does a lower dot mean my subscription changed?</strong></summary>
 
-Different people may have contributed that week. We [compare the same accounts](METHODS.md#when-to-call-a-change-meaningful) over one and two weeks to check whether they also got fewer tokens. Even a clear change can’t tell us what caused it.
+Different people may have contributed that week. We [compare the same accounts](METHODS.md#when-to-call-a-change-meaningful) in separate seven-day periods to check whether they also got fewer tokens. Even a clear change can’t tell us what caused it.
 
 Compare numbers within one model, plan and limit. Each model has its own scale. When enough people use two models, a separate graph compares the [API value](METHODS.md#how-we-compare-api-value) of the work that 1% covered.
 
@@ -63,11 +63,13 @@ Compare numbers within one model, plan and limit. Each model has its own scale. 
 
 Give this prompt to a coding agent that can read your local Codex logs.
 
-> Use https://github.com/Caldwell-41/codex-usage-observatory and follow AGENTS.md. Analyse my last 21 days locally for all supported models. Check for missing devices, excluded activity and unknown speeds. Prepare one file for my last completed week, Monday to Sunday GMT. Show me the exact file, warnings, GitHub login and CC0 terms. Wait for my explicit approval before uploading anything. Then open one pull request, give me the link and leave merging to the owner.
+> Follow AGENTS.md at https://github.com/Caldwell-41/codex-usage-observatory to analyse and contribute my last 21 days of Codex usage across all supported models. Ask for my approval before uploading anything.
+
+Contribute any day. The file covers up to 21 complete GMT days through yesterday. It skips dates already accepted for your GitHub account. Today’s activity appears in your private report. You can contribute it once the GMT day ends.
 
 ### Privacy at a glance
 
-**Contributions are public and linked to your GitHub account.** Your account could be the only one behind a dot. The file includes dates, models, plan, speed, token totals, meter readings and resets. It leaves out prompts, replies, code, file paths and exact times. People can link your weeks together and infer work patterns.
+**Contributions are public and linked to your GitHub account.** Your account could be the only one behind a dot. The file includes dates, models, plan, speed, token totals, meter readings and resets. It leaves out prompts, replies, code, file paths and exact times. People can link your contributions together and infer work patterns.
 
 Your file can become public on GitHub before the pull request opens. Copies can survive deletion. Share only data you can release under [CC0](DATA-LICENSE), which lets anyone reuse it. A hosted agent may retain commands and output.
 
@@ -78,31 +80,35 @@ There’s no collection server, telemetry or background uploader. Every uploaded
 
 | Step | What happens |
 |---|---|
-| Analyse | Reads local Codex sessions, which can contain sensitive material. Uses usage and settings metadata. Saves private reports, charts and weekly summaries. |
+| Analyse | Reads local Codex sessions, which can contain sensitive material. Uses usage and settings metadata. Saves private reports, charts and daily measurements. |
 | Export a device | Saves precise times, resets, model selection, tier, usage, warnings and hashed keys for matching duplicate calls. Keep this file private. |
 | Prepare or preview | Displays the exact proposed JSON. Preparation also saves it locally. Neither command contacts GitHub. |
 | Publish | Uploads the reviewed JSON to GitHub. The public fork or branch can expose it before the pull request opens. |
 
-**The public JSON includes** the GMT week and active days, plan, meter, reset order, opening and closing percentages, activity classification, model IDs, recorded or missing speed, input size bands, call counts and totals for uncached input, cache reads, cache writes and output including reasoning. It also names the data terms. Selecting `all` can reveal which models you used together. Excluded periods can still appear in the file.
+**The public JSON includes** covered GMT dates and active days, plan, meter, reset order, opening and closing percentages, activity classification, model IDs, recorded or missing speed, input size bands, call counts and totals for uncached input, cache reads, cache writes and output including reasoning. It also names the data terms. Selecting `all` can reveal which models you used together. Excluded periods can still appear in the file.
 
 **It leaves out** prompts, replies, code, tool output, project names, paths, credentials, IP addresses, machine names, Codex account and session IDs, device keys, exact event times, private reports and charts. The collector doesn't query T3's database.
 
-**Your GitHub identity is visible.** The PR shows your handle. The commit uses your handle and a GitHub no-reply email containing your public numeric account ID. Anyone can derive the stable filename from that ID and link weeks and models. Dates, volumes and resets may reveal work patterns. GitHub receives [normal authenticated request metadata](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+**Your GitHub identity is visible.** The PR shows your handle. The commit uses your handle and a GitHub no-reply email containing your public numeric account ID. Anyone can derive the stable filename from that ID and link dates and models. Dates, volumes and resets may reveal work patterns. GitHub receives [normal authenticated request metadata](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 Closing a PR or deleting a file cannot recall copies in forks, Git history or archives. Never upload a device export or paste session logs into an issue.
 
 </details>
 
 <details>
-<summary><strong>Contribute one week from the terminal</strong></summary>
+<summary><strong>Contribute from the terminal</strong></summary>
 
 For setup, see [Run a private report](#run-a-private-report).
 
-1. Choose **all registered models or one model** before publishing. Each GitHub account gets one file per completed Monday–Sunday GMT week. Both meters go in that file. Use `--week YYYY-MM-DD` with an earlier Monday to choose another week. Add your device exports if needed.
+1. Choose **all registered models or one model**. Include all your devices and both meters in one file. Use a current checkout so the tool can skip dates already accepted for your account. Check any pending PRs before submitting again. Sign in to [GitHub CLI](https://cli.github.com/) and get your numeric ID. The preparation step stays offline.
 
 ```sh
-python3 observatory.py prepare --model all
+gh auth login --hostname github.com
+gh api --hostname github.com user --jq .id
+python3 observatory.py prepare --model all --github-id YOUR_NUMERIC_ID
 ```
+
+Replace `YOUR_NUMERIC_ID` with the number printed above. Use `--days 7` for a shorter period or `--end YYYY-MM-DD` to stop before a particular GMT date. Returning four days after your last accepted submission normally adds four new dates. You can’t add another model to an accepted date later.
 
 2. Check the warnings, coverage, models and exact JSON. Verify that unrecorded speeds were Standard. Replace `PATH_TO_CANDIDATE` with the path printed by `prepare`. Preview the file offline and keep the SHA-256 value it prints. This value identifies exactly which file you reviewed.
 
@@ -112,10 +118,10 @@ python3 observatory.py submit "PATH_TO_CANDIDATE"
 
 3. **Only if you want to publish**, read the [data terms](DATA-LICENSE). You must have the right to share these numbers and agree to release them under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Anyone can reuse them, including commercially, without attribution. Stop here if unsure.
 
-4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. Publishing requires that checksum. A missing or mismatched checksum stops the command before it contacts GitHub. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
+4. Replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. Publishing requires that checksum. A missing or mismatched checksum stops the command before it contacts GitHub. It checks your account, accepted data and pending submissions before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
 
 ```sh
-gh auth login --hostname github.com
+gh api --hostname github.com user --jq .login
 python3 observatory.py submit "PATH_TO_CANDIDATE" --account YOUR_LOGIN --sha256 PREVIEW_SHA256 --publish --confirm-coverage --accept-cc0
 ```
 
@@ -125,7 +131,7 @@ python3 observatory.py submit "PATH_TO_CANDIDATE" --account YOUR_LOGIN --sha256 
 
 You can safely repeat `prepare` after adding a device. Identical data reuses the same candidate. Changed data gets a separate filename. Preview the newly printed path before sharing.
 
-A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private report is still available. Retry with a single model and matching exports from the other devices, or keep the week private. Never split a week into multiple PRs.
+A file may exceed the 1 MiB or 2,200-span public limit. Try fewer days or one model with matching device exports. If the tool finds no new dates or no usable meter movement, keep your report private.
 
 </details>
 
@@ -134,7 +140,7 @@ A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private r
 <details>
 <summary><strong>Methodology v1</strong></summary>
 
-This is the first public overview. The [technical guide](METHODS.md) describes the analysis (`community-v2`) and the measurement format (schema v3).
+This is the first public overview. The [technical guide](METHODS.md) describes the analysis (`community-v3`) and the measurement format (schema v4).
 
 ### What counts as 1%?
 
@@ -154,9 +160,9 @@ Divide the model’s eligible weighted tokens by the percentage points we can tr
 
 ### Which results can we show?
 
-An account qualifies for a model, plan and limit if we can trace at least **20 points** to that model alone, with the meter rising on at least **two days** in a completed Monday–Sunday GMT week. Each account counts equally in that week’s average.
+An account qualifies for a model, plan and limit if we can trace at least **20 points** to that model alone, with the meter rising on at least **two days** in seven consecutive completed GMT days. We divide each account’s weighted tokens by its points over those seven days, then average the account results equally. A missing date breaks the window. A covered day with no activity is fine. If those seven days span several files, the model must appear in every file because we can’t tell which models the contributor selected.
 
-We plot a week as soon as **one account qualifies**. Community intervals require **at least ten accounts**. We [flag a change](METHODS.md#when-to-call-a-change-meaningful) only with at least **ten matched accounts**, a median change of at least 10% in either direction, an interval that excludes zero and a statistical test that passes after adjusting for multiple comparisons.
+We plot a point as soon as **one account qualifies**. Community intervals require **at least ten accounts**. We [flag a change](METHODS.md#when-to-call-a-change-meaningful) by comparing the same accounts against the preceding seven days, with at least **ten matched accounts**, a median change of at least 10% in either direction, an interval that excludes zero and a statistical test that passes after adjusting for multiple comparisons.
 
 ### Where do the intervals come from?
 
@@ -229,7 +235,7 @@ Transfer that file privately to the main computer. Repeat `--include` for each e
 
 ```sh
 python3 observatory.py analyse --model all --days 21 --include "PATH_TO_DEVICE.jsonl"
-python3 observatory.py prepare --model all --include "PATH_TO_DEVICE.jsonl"
+python3 observatory.py prepare --model all --github-id YOUR_NUMERIC_ID --include "PATH_TO_DEVICE.jsonl"
 ```
 
 Old single-model exports can only cover their original model. For `all`, export again from the original logs. If several accounts shared a log folder, another machine is missing, or ChatGPT or cloud activity also moved the meter, keep uncertain results private.
@@ -263,19 +269,19 @@ git pull --ff-only
 python3 observatory.py community
 ```
 
-Use `community --stdout` to print without saving, or `community --json` for aggregate data. To add your own completed weeks **privately**, use the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted week under the same ID takes precedence.
+Use `community --stdout` to print without saving, or `community --json` for aggregate data. To add your own completed days **privately**, use the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted date under the same ID takes precedence.
 
 ```sh
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-Run `python3 observatory.py charts` to rebuild the README charts. The generator uses committed v3 submissions and shows the worked example until a public rate qualifies. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
+Run `python3 observatory.py charts` to rebuild the README charts. The generator uses committed v3 and v4 submissions and shows the worked example until a public rate qualifies. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
 
 </details>
 
 ## Licences
 
-The software and documentation use the [MIT licence](LICENSE). Public v3 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. No data licence was provided for v1 or v2 files. The CC0 release only covers v3 contributions.
+The software and documentation use the [MIT licence](LICENSE). Public v3 and v4 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. No data licence was provided for v1 or v2 files. The CC0 release only covers v3 and v4 contributions.
 
 Run `python3 -m unittest discover -s tests -v` to test with synthetic sessions. The tests do not read your Codex home.
 

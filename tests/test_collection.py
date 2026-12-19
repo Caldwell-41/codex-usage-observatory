@@ -392,7 +392,7 @@ class PublicContract(TestCase):
         self.assertEqual(path_for(new, 77), path_for(other, 77))
         for old in (legacy(1), legacy(2)):
             self.assertEqual(validate(encode(old)), old)
-            with self.assertRaisesRegex(ValueError, "require v3"):
+            with self.assertRaisesRegex(ValueError, "require v4"):
                 check_addition(path_for(old, 77), encode(old), 77, {})
         with self.assertRaisesRegex(ValueError, "already exist"):
             check_addition(

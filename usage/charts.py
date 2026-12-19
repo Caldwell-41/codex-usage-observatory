@@ -7,11 +7,11 @@ from textwrap import wrap
 from xml.sax.saxutils import escape
 
 from .community import MIN_PAIRS
-from .data import DAYS
+from .data import DAY, WEEK
 from .models import MODELS
 from .stats import group
 
-WEEKS = 9
+PLOT_POINTS = 9
 ROW_HEIGHT = 188
 # Rounded figures from the README's worked example, separate from account-week data.
 EXAMPLE_PERIODS = (
@@ -225,9 +225,9 @@ def example(dark, narrow=False):
     )
 
 
-def _trend(fig, top, model, dates, records):
+def _trend(fig, top, model, dates, records, rolling):
     """Plot every eligible week and break the line at missing weeks."""
-    by_date = {date.fromisoformat(r["week"]): r for r in records}
+    by_date = {date.fromisoformat(r["ending" if rolling else "week"]): r for r in records}
     # Prefer the most recent interval-bearing headline, but plot every eligible week.
     latest = max((d for d, r in by_date.items() if r["n"] >= MIN_PAIRS), default=max(by_date))
     current = by_date[latest]
@@ -255,7 +255,7 @@ def _trend(fig, top, model, dates, records):
     if current["priced"] == current["n"] >= MIN_PAIRS:
         fig.text(20, top + 120, f"API {dollars(current['api_mean'])}", 14)
     if len(records) > 1:
-        fig.text(20, top + 139, f"{len(records)}-week mean", 14)
+        fig.text(20, top + 139, "Period mean" if rolling else f"{len(records)}-week mean", 14)
         fig.text(20, top + 157, tokens(average), 16, fig.ink, 550)
     for i in range(bottom, ceiling + 1):
         value = i * scale
@@ -336,11 +336,13 @@ def _pairs(fig, top, pairs, week):
     return fig.caption(end + 26, note) + 21
 
 
-def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
+def render(plan, meter, rows, pairs, last, dark=False, narrow=False, rolling=False):
     """Draw a single plan and meter, using a shared calendar across its models."""
     fig = Figure(dark, narrow)
-    first = max(last - (WEEKS - 1) * DAYS, min(date.fromisoformat(r["week"]) for r in rows))
-    dates = [first + i * DAYS for i in range((last - first).days // 7 + 1)]
+    step = DAY if rolling else WEEK
+    first = max(last - (PLOT_POINTS - 1) * step, min(date.fromisoformat(r["week"]) for r in rows))
+    label_shift = 6 * DAY if rolling else timedelta(0)
+    dates = [first + label_shift + i * step for i in range((last - first) // step + 1)]
     by_model = group(rows, lambda r: r["model"])
     title = scope_name(plan, meter)
     warning = preliminary_label(rows)
@@ -351,22 +353,24 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
     )
     fig.text(20, offset + 72, "Average weighted tokens per 1%", 29, fig.ink, 690)
     explanation = "Each row has its own scale." if len(by_model) > 1 else "Weeks start on Monday."
+    if rolling:
+        explanation = "Each dot covers seven days." + (" Each row has its own scale." if len(by_model) > 1 else "")
     if warning and any(r["n"] >= MIN_PAIRS for r in rows):
         explanation += f" The figure on the left uses the latest week with {MIN_PAIRS}+ accounts if available."
     if any(len(items) > 1 for items in by_model.values()):
-        explanation += " The dashed line gives each week equal weight."
+        explanation += " The dashed line gives each dot equal weight."
     top = fig.caption(offset + 101, explanation) + 21
     for model in MODELS:
         if model in by_model:
-            _trend(fig, top, model, dates, by_model[model])
+            _trend(fig, top, model, dates, by_model[model], rolling)
             top += ROW_HEIGHT
-    fig.text(20, top + 17, "Week starting", 14)
+    fig.text(20, top + 17, "7 days ending" if rolling else "Week starting", 14)
     labels = set(range(len(dates)))
     if narrow and len(dates) > 5:
         labels = {0, (len(dates) - 1) // 2, len(dates) - 1}
     for i in sorted(labels):
         fig.text(fig.x(i, len(dates)), top + 17, stamp(dates[i]), 14, anchor="middle")
-    note = "Each dot is a weekly mean. Each account counts once per dot."
+    note = "Each account counts once per dot."
     if warning:
         note += f" Hollow dots have fewer than {MIN_PAIRS} accounts."
     if any("mean_ci" in r for r in rows):
@@ -378,7 +382,7 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
     y = fig.caption(top + 51, note)
     height = _pairs(fig, y + 23, pairs, last)
     description = (
-        f"Mean weighted tokens per 1% from {stamp(first, True)} to {stamp(last, True)}, GMT. "
+        f"Mean weighted tokens per 1% from {stamp(first, True)} to {stamp(last + 6 * DAY, True)}, GMT. "
         "See the accompanying table for model values and account counts."
     )
     if warning:

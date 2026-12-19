@@ -1,4 +1,4 @@
-"""Public weekly aggregates. Closed field sets, without IDs or precise times."""
+"""Public daily aggregates. Closed field sets, without IDs or precise times."""
 
 from __future__ import annotations
 
@@ -17,11 +17,13 @@ from .stats import group
 MAX_BYTES = 1024 * 1024
 MAX_SPANS = 2200
 TOO_LARGE = (
-    "The public limit is 1 MiB and 2,200 spans per week. "
+    "The public limit is 1 MiB and 2,200 spans per file. "
     "Run prepare for one model with --model MODEL_ID and matching device exports. "
-    "If it still exceeds the limit, keep the week private."
+    "If it still exceeds the limit, try fewer days or keep the data private."
 )
-DAYS = timedelta(days=7)
+DAY = timedelta(days=1)
+WEEK = 7 * DAY
+MAX_DAYS = 21
 PATH = re.compile(
     r"submissions/(\d{4}-\d{2}-\d{2})/([a-f0-9]{24})(?:\.([a-z0-9.-]+))?\.json", re.ASCII
 )
@@ -30,21 +32,13 @@ COUNTS = {"calls", "uncached", "cached", "output"}
 ACTIVITY = COUNTS | {"writes", "model", "speed", "context"}
 LICENSE = "CC0-1.0"
 NOTICE = (
-    "Public sharing links this activity to your GitHub account. The week, active days, "
+    "Public sharing links this activity to your GitHub account. Dates, active days, "
     "models, speed, context size bands, plan, meter readings, reset order, mixed periods, "
     "calls and token totals will be public. Your handle, numeric ID in the commit email "
-    "and stable filename link your weeks and models. A public fork or branch exposes the "
+    "and stable filename link your dates and models. A public fork or branch exposes the "
     "file even before a PR opens. Copies can persist after deletion. Publishing dedicates "
     "these aggregates under CC0 1.0 for anyone to reuse. Review the exact JSON below."
 )
-
-
-def monday(day):
-    return day - timedelta(days=day.weekday())
-
-
-def latest_week():
-    return monday(datetime.now(timezone.utc).date()) - DAYS
 
 
 def participant(number):
@@ -53,14 +47,27 @@ def participant(number):
     return sha256(f"codex-observatory-v1/{int(number)}".encode()).hexdigest()[:24]
 
 
-def public_path(week, number, model=V1_MODEL, schema=3):
+def public_path(start, number, model=V1_MODEL, schema=4):
     # One path for every new submission mode, even if two PRs race.
     suffix = "." + model if schema == 2 else ""
-    return f"submissions/{week}/{participant(number)}{suffix}.json"
+    return f"submissions/{start}/{participant(number)}{suffix}.json"
+
+
+def first_day(doc):
+    return doc["start"] if doc["schema"] == 4 else doc["week"]
+
+
+def dates(doc):
+    start = date.fromisoformat(first_day(doc))
+    return [start + DAY * i for i in doc.get("days", range(7))]
+
+
+def covered(existing, who):
+    return {day for (_, person, _), doc in existing.items() if person == who for day in dates(doc)}
 
 
 def path_for(doc, number):
-    return public_path(doc["week"], number, doc.get("model"), doc["schema"])
+    return public_path(first_day(doc), number, doc.get("model"), doc["schema"])
 
 
 def encode(doc):
@@ -82,14 +89,14 @@ def status(row):
     return None  # Unknown opening, unsupported activity/plan or unpaired increase.
 
 
-def packet(rows, week):
+def packet(rows, start, days=range(7)):
     """Merge adjacent observations, keeping shared meter movements in a single span."""
-    first, last = str(week), str(week + DAYS)
+    offsets = {str(start + i * DAY): i for i in days}
     spans = []
     windows = defaultdict(dict)
     prev = None
     for b in rows:
-        if not first <= b.day < last:
+        if b.day not in offsets:
             continue
         label = status(b)
         if not label:
@@ -106,7 +113,7 @@ def packet(rows, week):
             ids = windows[b.plan, b.meter]
             spans.append(
                 dict(
-                    day=(date.fromisoformat(b.day) - week).days,
+                    day=offsets[b.day],
                     plan=b.plan,
                     meter=b.meter,
                     window=ids.setdefault(b.window, len(ids) + 1),
@@ -126,8 +133,8 @@ def packet(rows, week):
             dict(model=m, speed=s, context=c, **counts)
             for (m, s, c), counts in sorted(item["activity"].items())
         ]
-    require(spans, "No selected measurements with usable meters for this week")
-    return {"schema": 3, "license": LICENSE, "week": first, "spans": spans}
+    require(spans, "No selected measurements with usable meters for these dates")
+    return dict(schema=4, license=LICENSE, start=str(start), days=list(offsets.values()), spans=spans)
 
 
 def bounded(row, fields):
@@ -194,12 +201,14 @@ def validate(raw):
     except (ValueError, RecursionError, OverflowError):
         raise ValueError("Invalid or noncanonical JSON. Regenerate with prepare.") from None
     require(
-        type(doc) is dict and type(doc.get("schema")) is int and doc["schema"] in (1, 2, 3),
+        type(doc) is dict and type(doc.get("schema")) is int and doc["schema"] in (1, 2, 3, 4),
         "Unsupported submission format",
     )
     legacy = doc["schema"] < 3
     fields = {"model", "speed"} if legacy else {"license"}
-    require(set(doc) == {"schema", "week", "spans"} | fields, "Unexpected top-level fields")
+    rolling = doc["schema"] == 4
+    period = {"start", "days"} if rolling else {"week"}
+    require(set(doc) == {"schema", "spans"} | period | fields, "Unexpected top-level fields")
     if legacy:
         require(
             type(doc["model"]) is str
@@ -210,17 +219,26 @@ def validate(raw):
         )
     else:
         require(doc["license"] == LICENSE, "Expected CC0-1.0 data terms")
-    require(
-        type(doc["week"]) is str and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", doc["week"]),
-        "Invalid week",
-    )
-    week = date.fromisoformat(doc["week"])
-    require(
-        week.isoformat() == doc["week"]
-        and week.weekday() == 0
-        and date(2025, 1, 1) <= week <= latest_week(),
-        "Choose a completed Monday–Sunday GMT week",
-    )
+    value = first_day(doc)
+    require(type(value) is str and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value), "Invalid date")
+    start = date.fromisoformat(value)
+    today = datetime.now(timezone.utc).date()
+    require(date(2025, 1, 1) <= start < today, "Choose a past GMT date")
+    if rolling:
+        offsets = doc["days"]
+        require(
+            type(offsets) is list and 1 <= len(offsets) <= MAX_DAYS
+            and all(type(i) is int and 0 <= i < MAX_DAYS for i in offsets)
+            and offsets[0] == 0 and offsets == sorted(set(offsets))
+            and start + offsets[-1] * DAY < today,
+            "Choose distinct completed GMT days within 21 days of the start",
+        )
+    else:
+        require(
+            start.weekday() == 0 and start + WEEK <= today,
+            "Choose a completed Monday–Sunday GMT week",
+        )
+        offsets = range(7)
     rows = doc["spans"]
     require(type(rows) is list and rows, "No usable data")
     require(len(rows) <= MAX_SPANS, TOO_LARGE)
@@ -248,7 +266,7 @@ def validate(raw):
         key = r["plan"], r["meter"]
         require(last_key is None or key >= last_key, "Unsorted series")
         last_key = key
-        require(r["day"] < 7 and r["start"] <= r["end"] <= 100, "Invalid day or percentage")
+        require(r["day"] in offsets and r["start"] <= r["end"] <= 100, "Invalid day or percentage")
         prior = previous.get(key)
         if prior:
             require(
@@ -259,10 +277,14 @@ def validate(raw):
                 require(r["start"] >= prior["end"], "Overlapping or decreasing readings")
         else:
             require(r["window"] == 1, "First window must be 1")
-        first_day = window_start_day.setdefault((key, r["window"]), r["day"])
+        window_day = window_start_day.setdefault((key, r["window"]), r["day"])
         require(
-            r["meter"] != "five_hour" or r["day"] <= first_day + 1,
+            r["meter"] != "five_hour" or r["day"] <= window_day + 1,
             "Five-hour window spans too many dates",
+        )
+        require(
+            r["meter"] != "weekly" or r["day"] <= window_day + 7,
+            "Weekly window spans too many dates",
         )
         moved += r["end"] - r["start"]
         previous[key] = r
@@ -271,7 +293,7 @@ def validate(raw):
 
 
 def activities(doc, row):
-    if doc["schema"] == 3:
+    if doc["schema"] >= 3:
         return row["activity"]
     return [
         dict(
@@ -284,17 +306,70 @@ def activities(doc, row):
     ]
 
 
-def digest(doc):
+def observed_models(doc):
+    return {a["model"] for r in doc["spans"] for a in activities(doc, r)}
+
+
+def windows(docs):
+    """Join covered dates without assuming every file measured every model."""
+    calendars = defaultdict(dict)
+    for (_, who, _), doc in docs.items():
+        if doc["schema"] < 4:
+            yield who, doc["week"], doc, observed_models(doc)
+            continue
+        calendar = calendars[who]
+        by_day = group(doc["spans"], lambda r: r["day"])
+        # A private overlay may have removed previously published active days.
+        models = doc.get("private_models") or observed_models(doc)
+        for offset, day in zip(doc["days"], dates(doc)):
+            require(day not in calendar, "Duplicate contributor date")
+            calendar[day] = (by_day[offset], models)
+    for who, calendar in calendars.items():
+        for start in sorted(calendar):
+            days = [start + i * DAY for i in range(7)]
+            if not all(day in calendar for day in days):
+                continue
+            models = set.intersection(*(calendar[day][1] for day in days))
+            spans = [dict(r, day=i) for i, day in enumerate(days) for r in calendar[day][0]]
+            yield who, str(start), dict(schema=4, spans=spans), models
+
+
+def unique_windows(docs):
+    """Compare complete seven-day samples even across different file boundaries."""
+    seen = {}
+    for who, start, doc, _ in windows(docs):
+        moving = {r["day"] for r in doc["spans"] if r["end"] > r["start"]}
+        if len(moving) < 2:
+            continue
+        marker = digest(doc, by_day=True)
+        # Overlapping quiet windows can legitimately contain the same observations.
+        first = date.fromisoformat(start) + min(r["day"] for r in doc["spans"]) * DAY
+        source = who, first
+        require(seen.setdefault(marker, source) == source, "Duplicate seven-day measurements")
+
+
+def digest(doc, *, by_day=False):
     # Detect relabelled copies even if tier, size bands or model names have changed.
     flattened = []
+    origin = min((r["day"] for r in doc["spans"]), default=0)
+    resets = {}
     for row in doc["spans"]:
         data = activities(doc, row)
+        window = row["window"]
+        if by_day:
+            # A file split restarts the reset numbers. Keep only within-day order.
+            key = row["day"], row["plan"], row["meter"]
+            window -= resets.setdefault(key, window)
         flattened.append(
             {
                 **{k: row[k] for k in SPAN},
+                "day": row["day"] - origin,
+                "window": window,
                 **{k: sum(a[k] for a in data) for k in COUNTS | {"writes"}},
             }
         )
+    if by_day:
+        flattened.sort(key=lambda r: (r["day"], r["plan"], r["meter"]))
     return sha256(encode(flattened)).hexdigest()
 
 
@@ -305,14 +380,17 @@ def read_file(path):
 
 
 def key_for(doc, who):
-    return doc["week"], who, doc.get("model", ALL)
+    return first_day(doc), who, doc.get("model", ALL)
 
 
-def conflicts(existing, key):
-    week, who, model = key
+def conflicts(existing, doc, who):
+    # Only old per-model files may share dates with a different legacy model.
+    chosen = doc.get("model", ALL)
+    requested = set(dates(doc))
     return any(
-        w == week and person == who and (model == ALL or m in (ALL, model))
-        for w, person, m in existing
+        person == who and (chosen == ALL or model in (ALL, chosen))
+        and not requested.isdisjoint(dates(prev))
+        for (_, person, model), prev in existing.items()
     )
 
 
@@ -322,31 +400,33 @@ def history(root):
     for path in sorted((root / "submissions").glob("*/*.json")):
         match = PATH.fullmatch(path.relative_to(root).as_posix())
         require(match and not path.parent.is_symlink(), "Invalid submission path")
-        week, who, suffix = match.groups()
+        start, who, suffix = match.groups()
         doc = read_file(path)
-        require(doc["week"] == week, "Date mismatch in file name")
+        require(first_day(doc) == start, "Date mismatch in file name")
         require(
             suffix == (doc["model"] if doc["schema"] == 2 else None), "Model mismatch in file name"
         )
         key = key_for(doc, who)
-        require(not conflicts(docs, key), "Duplicate participant and week")
+        require(not conflicts(docs, doc, who), "Duplicate participant and date")
         marker = digest(doc)
         require(marker not in seen, "Duplicate measurement set")
         seen.add(marker)
         docs[key] = doc
+    unique_windows(docs)
     return docs
 
 
 def check_addition(path, raw, author_id, existing):
     doc = validate(raw)
-    require(doc["schema"] == 3, "New submissions require v3. Update and prepare again.")
-    require(path == path_for(doc, author_id), "Path must match the author and week")
+    require(doc["schema"] == 4, "New submissions require v4. Update and prepare again.")
+    require(path == path_for(doc, author_id), "Path must match the author and start date")
     require(
-        not conflicts(existing, key_for(doc, participant(author_id))),
-        "Already submitted for this week. Include all chosen models in one contribution.",
+        not conflicts(existing, doc, participant(author_id)),
+        "Already submitted for one or more dates. Refresh and prepare again with --github-id.",
     )
     marker = digest(doc)
     require(all(marker != digest(v) for v in existing.values()), "These measurements already exist")
+    unique_windows({**existing, key_for(doc, participant(author_id)): doc})
     return doc
 
 
@@ -377,7 +457,8 @@ def series(doc):
 
 
 def review(doc, existing):
-    lines = [f"Week of {doc['week']} GMT. {len(doc['spans'])} spans."]
+    days = dates(doc)
+    lines = [f"{len(days)} GMT days from {days[0]} through {days[-1]}. {len(doc['spans'])} spans."]
     by_meter = group(doc["spans"], lambda r: (r["plan"], r["meter"]))
     for (plan, meter), rows in by_meter.items():
         data = [a for r in rows for a in activities(doc, r)]
@@ -413,6 +494,8 @@ def review(doc, existing):
         ]
         value = f"{s['rate']:,.0f} weighted tokens per point" if s["rate"] else "no movement"
         verdict = "eligible" if s["eligible"] else "too little activity for trends"
+        if len(days) != 7 or days[-1] - days[0] != 6 * DAY:
+            verdict = "file totals only, eligibility is calculated per seven-day window"
         lines.append(
             f"{key[0]} {key[1]} {key[2]} / {s['calls']} calls / {s['points']} points / "
             f"{s['days']} active days / {s['share']:.1%} cached / {value} / {verdict}"

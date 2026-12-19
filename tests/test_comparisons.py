@@ -135,7 +135,7 @@ class MatchedCommunity(TestCase):
             if day == W3:
                 first = summary(docs, 200)
         last = summary(docs, 200)
-        self.assertEqual(last["method"], "community-v2")
+        self.assertEqual(last["method"], "community-v3")
         self.assertEqual(first["weekly"], [r for r in last["weekly"] if r["week"] <= W3])
         self.assertEqual(first["comparisons"], last["comparisons"][:3])
         self.assertTrue(first["weekly"][1]["flag"])

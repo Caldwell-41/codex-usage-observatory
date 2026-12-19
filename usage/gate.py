@@ -48,6 +48,6 @@ if __name__ == "__main__":
             print("kind=" + kind, file=f)
     except (ValueError, TypeError, OverflowError):
         raise SystemExit(
-            "Invalid submission. Use the generated file unchanged, check author, week, "
+            "Invalid submission. Use the generated file unchanged, check author, dates, "
             "duplicate records and coverage, and keep code in separate PRs."
         )

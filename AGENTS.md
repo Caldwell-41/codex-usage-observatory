@@ -8,8 +8,8 @@
 
 ## Public contribution
 
-1. Read [privacy](README.md#privacy-at-a-glance) and [submission steps](README.md#contribute-one-week). Confirm models. Allow one file per completed GMT week. Explain public GitHub identity, links across weeks and models, exposure before PR creation and persistent copies.
-2. Run `prepare` with matching devices and models. Preview offline with `python3 observatory.py submit FILE`. Show the full JSON, warnings and SHA-256. Stop if coverage or speed is uncertain.
+1. Read [privacy](README.md#privacy-at-a-glance) and [submission steps](README.md#contribute-one-week). Confirm models. Each account can contribute each completed GMT date once. Explain public GitHub identity, links across dates and models, exposure before PR creation and persistent copies.
+2. Use an up-to-date checkout and check for pending submissions. For an authorised contribution, get the numeric ID with `gh api --hostname github.com user --jq .id`. Run `prepare --github-id NUMBER` with matching devices and models. Default to the last 21 completed GMT days. Skip accepted dates and stop if nothing is new. Do not upload overlapping pending dates. Preview offline with `python3 observatory.py submit FILE`. Show the full JSON, warnings and SHA-256. Stop if coverage or speed is uncertain.
 3. For authorised submissions, show the login returned by `gh api --hostname github.com user --jq .login`. Confirm release rights and explain unrestricted CC0 reuse. Wait for explicit approval of the file, login, device coverage, Standard speed for unrecorded calls and CC0 release.
 4. Publish with the approved checksum. If file, checksum, login or scope changes, preview again and renew consent.
 
