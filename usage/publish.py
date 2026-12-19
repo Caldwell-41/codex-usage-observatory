@@ -17,6 +17,7 @@ from .data import (
     participant,
     require,
     review,
+    stamp,
     validate,
 )
 
@@ -74,6 +75,15 @@ def check_pending(request, number, doc):
         page += 1
 
 
+def pr_title(login, doc):
+    days = dates(doc)
+    first, last = days[0], days[-1]
+    if first == last:
+        return f"{login}: Codex usage on {stamp(first, year=True)}"
+    start = stamp(first, year=first.year != last.year)
+    return f"{login}: Codex usage from {start} to {stamp(last, year=True)}"
+
+
 def publish(raw, existing, login, request=api):
     doc = validate(raw)
     require(doc["schema"] == 4, "Use prepare again with a current client before publishing.")
@@ -123,12 +133,11 @@ def publish(raw, existing, login, request=api):
     # A stable name also prevents duplicate open submissions on a retry.
     branch = f"usage-{doc['start']}"
     request(prefix + "/git/refs", {"ref": "refs/heads/" + branch, "sha": main})
-    title = f"Add Codex usage from {doc['start']}"
     identity = {"name": user, "email": f"{number}+{user}@users.noreply.github.com"}
     request(
         f"{prefix}/contents/{path}",
         {
-            "message": title,
+            "message": f"Add Codex usage from {doc['start']}",
             "branch": branch,
             "author": identity,
             "committer": identity,
@@ -139,7 +148,7 @@ def publish(raw, existing, login, request=api):
     pr = request(
         f"repos/{UPSTREAM}/pulls",
         {
-            "title": title,
+            "title": pr_title(user, doc),
             "head": user + ":" + branch,
             "base": "main",
             "body": "I reviewed the daily aggregates, confirm device coverage and confirm standard "

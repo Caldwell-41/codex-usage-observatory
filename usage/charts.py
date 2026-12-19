@@ -7,7 +7,7 @@ from textwrap import wrap
 from xml.sax.saxutils import escape
 
 from .community import MIN_PAIRS
-from .data import DAY, WEEK
+from .data import DAY, WEEK, stamp
 from .models import MODELS
 from .stats import group
 
@@ -25,7 +25,6 @@ CAUTION = (
     "This sample is too small to represent all Codex users. "
     "More data could change the results substantially."
 )
-MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PLANS = {
     "prolite": "Pro Lite",
     "plus": "Plus",
@@ -67,10 +66,6 @@ def preliminary_label(rows):
     if len(rows) > 1:
         size += " per hollow dot" if len(small) != len(rows) else " per dot"
     return f"Preliminary results · {size}"
-
-
-def stamp(day, year=False):
-    return f"{day.day} {MONTHS[day.month - 1]}" + (f" {day.year}" if year else "")
 
 
 def tokens(n):

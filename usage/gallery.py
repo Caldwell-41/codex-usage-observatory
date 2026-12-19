@@ -18,10 +18,9 @@ from .charts import (
     preliminary_label,
     render,
     scope_name,
-    stamp,
 )
 from .community import MIN_PAIRS, quantity, summary, two_week_result
-from .data import DAY, WEEK, history, require
+from .data import DAY, WEEK, history, require, stamp
 from .stats import group
 
 DOCS = "https://github.com/Caldwell-41/codex-usage-observatory/blob/main"
