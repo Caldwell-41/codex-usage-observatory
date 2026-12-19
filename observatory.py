@@ -6,28 +6,36 @@ import json
 import os
 import subprocess
 from datetime import date, datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 
 from usage.collect import collect, save_private, stamp, timestamp
 from usage.community import report
 from usage.data import (
     DAYS,
-    check_addition,
+    MAX_BYTES,
+    MAX_SPANS,
+    NOTICE,
+    TOO_LARGE,
+    conflicts,
+    digest,
     encode,
     history,
+    key_for,
     latest_week,
     monday,
     packet,
     participant,
-    public_path,
     read_file,
     require,
     review,
+    status,
     validate,
 )
 from usage.meter import measure
+from usage.models import ALL, DEFAULT_MODEL, MODELS
 from usage.publish import submit
-from usage.report import describe
+from usage.report import personal
 
 ROOT = Path(__file__).resolve().parent
 PRIVATE = Path.home() / ".codex-usage-observatory"
@@ -42,6 +50,12 @@ def parser():
         ("prepare", "Preview one completed week for review before sharing"),
     ]:
         cmd = commands.add_parser(name, help=help_text)
+        cmd.add_argument(
+            "--model",
+            choices=[ALL, *sorted(MODELS)],
+            default=DEFAULT_MODEL,
+            help=f"One exact log model ID (default {DEFAULT_MODEL}) or all registered models",
+        )
         cmd.add_argument(
             "--home",
             action="append",
@@ -83,7 +97,16 @@ def parser():
     cmd.add_argument(
         "--confirm-coverage",
         action="store_true",
-        help="I reviewed the data, all devices are covered and speed is standard",
+        help="I checked all devices and confirmed standard speed wherever the tier is missing",
+    )
+    cmd.add_argument("--account", help="GitHub login to verify before uploading")
+    cmd.add_argument(
+        "--sha256", help="Refuse a changed file using the SHA-256 printed by the offline preview"
+    )
+    cmd.add_argument(
+        "--accept-cc0",
+        action="store_true",
+        help="I have the right to share the reviewed aggregates and dedicate them under CC0 1.0",
     )
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
@@ -124,11 +147,12 @@ def community(args):
         who = participant(args.github_id)
         for path in sorted(args.personal.glob("week-*.json")):
             doc = read_file(path)
-            key = doc["week"], who
-            if key in docs:
+            key = key_for(doc, who)
+            if conflicts(docs, key):
                 continue
-            check_addition(
-                public_path(doc["week"], args.github_id), encode(doc), args.github_id, docs
+            marker = digest(doc)
+            require(
+                all(marker != digest(prev) for prev in docs.values()), "Duplicate personal data"
             )
             docs[key] = doc
     output = report(docs)
@@ -140,6 +164,25 @@ def community(args):
         path.write_text(output, encoding="utf-8")
         print(output)
         print("Saved", path)
+
+
+def save_candidate(path, raw):
+    """Never overwrite an earlier review or approval when the inputs change."""
+    tag = sha256(raw).hexdigest()[:12]
+    for dest in (path, path.with_name(f"{path.stem}-{tag}.json")):
+        try:
+            with dest.open("xb") as f:
+                f.write(raw)
+            return dest
+        except FileExistsError:
+            if (
+                not dest.is_symlink()
+                and dest.is_file()
+                and dest.stat().st_size == len(raw)
+                and dest.read_bytes() == raw
+            ):
+                return dest
+    raise ValueError("These candidate names are in use. Set --out to a new private directory.")
 
 
 def local(args):
@@ -160,37 +203,35 @@ def local(args):
     default_home = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))).expanduser()
     roots = [] if args.only_imports else args.home or [default_home]
     require(roots or args.include, "Add at least one source.")
-    # Warm up integer balances across week boundaries and allow a closing Sol buffer.
+    # Warm up integer balances across week boundaries and allow a closing buffer for other activity.
     read_start, read_end = start - 86400, min(now.timestamp(), end + 3600)
-    events, issues = collect(roots, args.include, read_start, read_end)
+    events, issues = collect(
+        roots, args.include, read_start, read_end, args.model, coverage=(start, end)
+    )
     require(events, "No usage events found. Check the requested dates and Codex home.")
     out = directory(args.out)
     if args.command == "export":
-        path = out / f"device-{int(start)}-{int(end)}.jsonl"
-        save_private(path, events, issues, read_start, read_end)
+        path = out / f"device-{args.model}-{int(start)}-{int(end)}.jsonl"
+        save_private(path, events, issues, read_start, read_end, args.model)
         print("Private export, includes precise times. Do not publish.", path)
         return
-    rows, counters = measure(events, start, end)
+    rows, counters = measure(events, start, end, args.model)
     issues.update(counters)
     print(
-        f"{stamp(start)} to {stamp(end)} GMT. Devices and chat coverage must be checked separately."
+        f"{args.model} · {stamp(start)} to {stamp(end)} GMT. Devices and chat coverage must be checked separately."
     )
     print("Checks:", json.dumps(issues, sort_keys=True))
     if args.command == "prepare":
         raw = encode(packet(rows, args.week))
         doc = validate(raw)
         print(review(doc, history(ROOT)))
+        print(NOTICE)
         print(raw.decode())
         print("Verify dates, plan, totals, device coverage, exclusions and speed before sharing.")
-        dest = out / f"candidate-{args.week}.json"
-        if dest.exists() and not dest.is_symlink() and dest.read_bytes() == raw:
-            print("Identical local file already exists.", dest)
-        else:
-            with dest.open("xb") as f:
-                f.write(raw)
-            print("Local only.", dest)
+        dest = save_candidate(out / f"candidate-{args.model}-{args.week}.json", raw)
+        print("Local only.", dest)
         return
-    body, charts = describe(rows, issues, start, end)
+    body, charts = personal(rows, issues, start, end, args.model)
     dest = out / now.strftime("report-%Y%m%dT%H%M%S-%fZ")
     dest.mkdir(mode=0o700)
     (dest / "report.md").write_text(body, encoding="utf-8")
@@ -200,11 +241,17 @@ def local(args):
     if timestamp(str(week)) < start:
         week += DAYS
     while timestamp(str(week + DAYS)) <= end:
-        doc = packet(rows, week)
-        if any(r["end"] > r["start"] for r in doc["spans"]):
+        if any(
+            status(r) and r.calls and r.points and str(week) <= r.day < str(week + DAYS)
+            for r in rows
+        ):
+            doc = packet(rows, week)
             raw = encode(doc)
-            validate(raw)
-            (dest / f"week-{week}.json").write_bytes(raw)
+            if len(raw) > MAX_BYTES or len(doc["spans"]) > MAX_SPANS:
+                print(f"Skipped weekly JSON for {week}. {TOO_LARGE}")
+            else:
+                validate(raw)
+                (dest / f"week-{week}-{args.model}.json").write_bytes(raw)
         week += DAYS
     print(body)
     print("Private report", dest / "report.md")
@@ -218,7 +265,15 @@ def main():
         if args.command == "community":
             community(args)
         elif args.command == "submit":
-            submit(args.file, history(ROOT), args.publish, args.confirm_coverage)
+            submit(
+                args.file,
+                history(ROOT),
+                args.publish,
+                args.confirm_coverage,
+                args.account,
+                args.accept_cc0,
+                args.sha256,
+            )
         elif args.command == "validate":
             print(review(read_file(args.file), history(ROOT)))
         else:

@@ -1,91 +1,133 @@
 # Codex Usage Observatory
 
-How many GPT-6.3 Astra tokens does 1% of a weekly Codex limit cover? Does that change after a reset, during working hours, or from week to week?
+**How many tokens does 1% of my Codex limit buy? Has that changed?**
 
-Run a private report first. It reads local Codex logs and shows raw and weighted token counts, weekly and five-hour limits, reset periods, confidence intervals and a daily chart. Sharing a completed week is optional. The project is independent of OpenAI.
+Run a private report from your Codex logs. You'll see raw and weighted tokens per percentage point, resets and uncertainty for each model and plan. Weekly and five-hour limits appear separately. You can also contribute a completed week to the community dataset.
 
-## Ask a coding agent
+This is an independent project. OpenAI's included subscription formula is unknown. The tool measures what happened on the accounts that took part.
 
-Copy this into an agent with access to the computer where you use Codex.
+## Run a private report
 
-> Use https://github.com/Caldwell-41/codex-usage-observatory and follow its AGENTS.md. Analyse my last 21 days locally, then prepare my last completed GMT week for the community. Check device coverage and speed with me. Show me exactly what would become public. Once I confirm, submit that file in a GitHub pull request, give me the link and leave merging to the maintainer.
-
-For a private report only, ask the agent to stop after analysis. You can use a different date range. No GitHub account is needed to analyse your own logs.
-
-## Run it yourself
-
-You need Git and Python 3.10 or newer. Python 3.14+ can read Zstandard archives without extra packages. On Windows use `py -3` in place of `python3`. You can also download the [source ZIP](https://github.com/Caldwell-41/codex-usage-observatory/archive/refs/heads/main.zip), unzip it and open a terminal in that folder.
+Use Python 3.10 or newer. On Windows replace `python3` with `py -3`. Clone the project or [download the ZIP](https://github.com/Caldwell-41/codex-usage-observatory/archive/refs/heads/main.zip) and open a terminal in the extracted folder.
 
 ```sh
 git clone https://github.com/Caldwell-41/codex-usage-observatory.git
 cd codex-usage-observatory
-python3 observatory.py analyse --days 21
+python3 observatory.py analyse --model all --days 21
 ```
 
-The terminal prints the report and its location. Open `report.md` in the new report folder under `~/.codex-usage-observatory/`. The linked SVG charts open in a browser. Reports stay outside the source folder. Each run gets a new folder.
+Open the printed `report.md` path. Reports and personal charts stay under `~/.codex-usage-observatory/` by default. The analysis runs offline. No GitHub account is needed.
 
-- **Raw per 1%** counts every input and output token once. Lots of reused context can make this very large.
-- **Weighted per 1%** counts one cache read as 0.05 uncached input tokens and one output token as five. This makes different workloads easier to compare. Higher means more weighted tokens for the same percentage of the meter.
-- **Coverage** matters. Look at calls, points used, excluded activity and missing inputs before comparing numbers. A small sample can swing widely. An interval describes uncertainty within those logs.
-- **No data?** Check `CODEX_HOME` or use `--home /path/to/.codex`. The tool needs matching local token counts and percentage readings. Other models, nonstandard speeds and unsupported plans are excluded. A speed that is absent from the log is assumed standard. Verify that assumption before sharing.
+**Prefer just one model?** Replace `all` with an exact ID on every command that reads logs. Omitting `--model` selects `gpt-6.3-astra`. For example, to look at Sol alone, run
 
-For a date range use `--start YYYY-MM-DD --end YYYY-MM-DD` instead of `--days 21`. The end is exclusive. Times default to GMT. Use `python3 observatory.py analyse --help` for options. If time zones or compressed logs are unavailable, install `tzdata` or `zstandard` respectively in a virtual environment, then rerun.
+```sh
+python3 observatory.py analyse --model gpt-6.2-sol --days 21
+```
+
+| Family | Supported log IDs |
+|---|---|
+| Astra | `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6-astra` |
+| Sol | `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol` |
+| Terra | `gpt-6.1-terra` |
+| Luna | `gpt-6-luna` |
+
+`all` scans each log once and keeps the models separate. Unknown model names stay out of exports. Use `--start YYYY-MM-DD --end YYYY-MM-DD` for a fixed period. Dates are GMT and the end is excluded.
+
+### Read the results
+
+- **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
+- **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
+- **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
+- **Speed** comes from Codex settings when available. Fast and other nonstandard tiers stay out of Standard estimates. Missing speed is labelled `unrecorded` and provisionally treated as Standard.
+- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence. Never add the two meters together.
+
+If no data appears, check `CODEX_HOME` or pass `--home /path/to/.codex`. Python 3.14+ reads Zstandard archives directly. On older Python versions, install `zstandard` in a virtual environment for compressed sessions. Install `tzdata` there if working-hour comparisons are unavailable.
 
 ### If you use more than one computer
 
-Run the following on each additional computer for the same account. Cover the whole analysis period, including the day before it.
+On each additional computer for the **same account**, export a period covering your report. Use the same model selection on all devices.
 
 ```sh
-python3 observatory.py export --days 30
+python3 observatory.py export --model all --days 30
 ```
 
-Transfer the resulting file privately to the main computer. It contains exact times and local deduplication keys. **Never post a device export.** Use its path on every analysis and preparation run. Repeat `--include` for more files.
+Transfer that file privately to the main computer. Repeat `--include` for each extra device on both analysis and preparation. The tool merges the timelines and removes duplicate copies of the same call.
 
 ```sh
-python3 observatory.py analyse --days 21 --include /path/to/device.jsonl
-python3 observatory.py prepare --include /path/to/device.jsonl
+python3 observatory.py analyse --model all --days 21 --include "PATH_TO_DEVICE.jsonl"
+python3 observatory.py prepare --model all --include "PATH_TO_DEVICE.jsonl"
 ```
 
-The collector merges overlapping activity on the account timeline and ignores duplicate copies. Only combine inputs from the same account. If you use multiple accounts in one log directory, cloud tasks or unrecorded ChatGPT activity, the meter can include work the collector cannot see. Keep the results private if coverage is uncertain.
+Old single-model exports can only cover their original model. For `all`, export again from the original logs. If several accounts shared a log folder, another machine is missing, or ChatGPT or cloud activity also moved the meter, keep uncertain results private.
+
+## Privacy at a glance
+
+**A contribution is public and identifiable.** Sharing is optional. There is no collection server, telemetry or background uploader.
+
+| Step | What happens |
+|---|---|
+| Analyse | Reads local Codex sessions, which can contain sensitive material. Uses usage and settings metadata. Saves private reports, charts and weekly summaries. |
+| Export a device | Saves precise times, resets, model selection, tier, usage, warnings and hashed keys for matching duplicate calls. Keep this file private. |
+| Prepare or preview | Displays the exact proposed JSON. Preparation also saves it locally. Neither command contacts GitHub. |
+| Publish | Uploads the reviewed JSON to GitHub. The public fork or branch can expose it before the pull request opens. |
+
+**The public JSON includes** the GMT week and active days, plan, meter, reset order, opening and closing percentages, activity classification, model IDs, recorded or missing speed, input size bands, call counts and totals for uncached input, cache reads, cache writes and output including reasoning. It also names the data terms. Selecting `all` can reveal which models you used together. Excluded periods can still appear in the file.
+
+**It leaves out** prompts, replies, code, tool output, project names, paths, credentials, IP addresses, machine names, Codex account and session IDs, device keys, exact event times, private reports and charts. The collector doesn't query T3's database.
+
+**Your GitHub identity is visible.** The PR shows your handle. The commit uses your handle and a GitHub no-reply email containing your public numeric account ID. Anyone can derive the stable filename from that ID and link weeks and models. Dates, volumes and resets may reveal work patterns. GitHub receives [normal authenticated request metadata](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). A hosted agent may retain commands and output under its own settings.
+
+Closing a PR or deleting a file cannot recall copies in forks, Git history or archives. Never upload a device export or paste session logs into an issue.
 
 ## Contribute one week
 
-**A contribution is public and linked to your GitHub account.** The data includes the week, active days, plan, speed, meter, reset sequence, opening and closing percentages, call counts and token totals for each retained span. This can reveal work patterns. Public contributions can persist in forks and Git history.
-
-The submission has no prompts, replies, file paths, computer names, exact times or Codex identifiers. A stable filename derived from your public GitHub numeric ID links your weeks. Anyone can reproduce it. Only the explicit publication step sends data.
-
-1. Prepare the most recent **completed** Monday–Sunday GMT week. Use `--week YYYY-MM-DD` with an earlier Monday to choose another week. Supply any extra device files as above.
-2. Review the exact JSON and the coverage summary. Confirm all computers are covered, one account is represented, and Astra ran at standard speed. Regenerate questionable data from the source logs. If you need a fresh output location use `--out` with a directory outside the checkout.
-3. Replace `PATH_TO_CANDIDATE` with the printed path. The preview runs entirely locally.
+1. Choose **all registered models or one model** before publishing. Each GitHub account gets one file per completed Monday–Sunday GMT week. Both meters go in that file. Use `--week YYYY-MM-DD` with an earlier Monday to choose another week. Add your device exports if needed.
 
 ```sh
-python3 observatory.py prepare
+python3 observatory.py prepare --model all
+```
+
+2. Check the warnings, coverage, models and exact JSON. Verify that unrecorded speeds were Standard. Replace `PATH_TO_CANDIDATE` with the path printed by `prepare`. Preview the file offline and keep the SHA-256 value it prints. This value identifies exactly which file you reviewed.
+
+```sh
 python3 observatory.py submit "PATH_TO_CANDIDATE"
 ```
 
-4. To publish the reviewed file, install [GitHub CLI](https://cli.github.com/) and sign in to GitHub.com. This command creates or reuses a fork, creates a new branch and opens one pull request. It uses the GitHub API and your GitHub no-reply email, without staging your working files.
+3. **Only if you want to publish**, read the [data terms](DATA-LICENSE). You must have the right to share these numbers and agree to release them under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Anyone can reuse them, including commercially, without attribution. Stop here if unsure.
+
+4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. With `--sha256`, the tool stops if the file has changed. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
 
 ```sh
 gh auth login --hostname github.com
-python3 observatory.py submit "PATH_TO_CANDIDATE" --publish --confirm-coverage
+python3 observatory.py submit "PATH_TO_CANDIDATE" --account YOUR_LOGIN --sha256 PREVIEW_SHA256 --publish --confirm-coverage --accept-cc0
 ```
 
-5. Open the returned link. The maintainer reviews the **Verify** check and decides whether to merge. There is one contribution per GitHub account per GMT week, covering both meters if present. Keep code changes in separate PRs. Please never attach raw logs to a PR or issue.
+5. Open the returned PR link. The owner checks **Verify**, reviews the data and decides whether to merge. If opening the PR fails after upload, check your public branch before retrying. Automated checks can catch inconsistencies and duplicates. They cannot authenticate the underlying logs.
+
+### If you need to prepare again
+
+You can safely repeat `prepare` after adding a device. Identical data reuses the same candidate. Changed data gets a separate filename. Preview the newly printed path before sharing.
+
+A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private report is still available. Retry with a single model and matching exports from the other devices, or keep the week private. Never split a week into multiple PRs.
+
+## Ask a coding agent
+
+> Use https://github.com/Caldwell-41/codex-usage-observatory and follow AGENTS.md. Analyse my last 21 days locally for all supported models. Check device coverage, exclusions and speed. Prepare my last completed GMT week. Show me the exact proposed public JSON, the GitHub account it would be linked to and the CC0 terms. Wait for my explicit approval, then open one data PR and give me the link. Leave merging to the owner.
+
+For a private report only, ask the agent to stop after analysis. For a single model, replace “all supported models” with its ID.
 
 ## Compare weeks
 
-In a clean clone, run `git pull --ff-only` to retrieve newly accepted data. Then run the community report.
-
-```sh
-python3 observatory.py community
-```
-
-To combine accepted submissions with your local results privately, supply a report folder from `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). Only completed calendar weeks entirely within the analysed range are eligible. If a week is already public under that ID, it is counted just once.
+In a clean clone, run `git pull --ff-only` to retrieve accepted submissions. Run `python3 observatory.py community` for the public report. To include your own complete weeks privately, supply the folder printed by `analyse` and your numeric GitHub ID (available from `gh api user --jq .id`). An accepted week under the same ID takes precedence.
 
 ```sh
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-The report compares each contributor with themselves. A signal needs at least 10 matched contributors, a median change of at least 10%, a 95% interval excluding zero and a consistency test that accounts for the comparisons made. Smaller samples remain exploratory. An empty repository has no trend.
+The report compares each person with themselves across adjacent weeks on the same model, plan and meter. It flags a signal only with at least 10 matched people, a change of at least 10% and two statistical checks. See [methods and review](METHODS.md) for the criteria, limitations and instructions for adding a model.
 
-Read [the methods and review guide](METHODS.md) for exclusions, confidence intervals, public fields and the limits of self-reported evidence. Run `python3 -m unittest discover -s tests -v` to test with synthetic sessions. The tests do not read your Codex home.
+## Licences
+
+The software and documentation use the [MIT licence](LICENSE). Public v3 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. No data licence was provided for v1 or v2 files. The CC0 release only covers v3 contributions.
+
+Run `python3 -m unittest discover -s tests -v` to test with synthetic sessions. The tests do not read your Codex home.

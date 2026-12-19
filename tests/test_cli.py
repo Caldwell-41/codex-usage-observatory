@@ -40,7 +40,7 @@ class CLIWorkflow(TestCase):
             cli("export", *dates)
             device = next(dest.glob("device-*.jsonl"))
             output = cli("analyse", *dates, "--include", device)
-            self.assertIn("2 Astra calls across 2 percentage points", output)
+            self.assertIn("2 target calls across 2 percentage points", output)
             self.assertIn("**99**", output)
             report = next(dest.glob("report-*"))
             self.assertTrue((report / "prolite-weekly.svg").is_file())
@@ -54,11 +54,46 @@ class CLIWorkflow(TestCase):
                 "--include",
                 device,
             )
-            packet = dest / "candidate-2025-10-06.json"
-            self.assertEqual(packet.read_bytes(), (report / "week-2025-10-06.json").read_bytes())
+            packet = dest / "candidate-gpt-6.3-astra-2025-10-06.json"
+            self.assertEqual(
+                packet.read_bytes(), (report / "week-2025-10-06-gpt-6.3-astra.json").read_bytes()
+            )
             self.assertNotIn("PRIVATE", packet.read_text())
             self.assertNotIn("sensitive-session", packet.read_text())
-            self.assertEqual(json.loads(packet.read_text())["spans"][0]["calls"], 2)
+            self.assertEqual(json.loads(packet.read_text())["spans"][0]["activity"][0]["calls"], 2)
             self.assertIn("99 weighted", cli("validate", packet))
             self.assertIn("Preview only", cli("submit", packet))
             self.assertEqual(session.read_text(), original)
+
+    def test_reprepare_after_adding_a_device_preserves_the_first_preview(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            area = root / "sessions"
+            area.mkdir()
+            (area / "first.jsonl").write_text(jsonl())
+            args = [
+                sys.executable,
+                str(CLI),
+                "prepare",
+                "--week",
+                "2025-10-06",
+                "--home",
+                str(root),
+                "--out",
+                str(root / "out"),
+            ]
+            subprocess.run(args, check=True, capture_output=True)
+            original = next((root / "out").glob("candidate*.json"))
+            prior = original.read_bytes()
+            (area / "second.jsonl").write_text(
+                jsonl().replace("sensitive-session", "another-session")
+            )
+            second = subprocess.check_output(args, text=True)
+            repeated = subprocess.check_output(args, text=True)
+            self.assertEqual(original.read_bytes(), prior)
+            files = set((root / "out").glob("candidate*.json"))
+            self.assertEqual(len(files), 2)
+            newer = (files - {original}).pop()
+            self.assertIn(str(newer), second)
+            self.assertIn(str(newer), repeated)
+            self.assertEqual(json.loads(newer.read_text())["spans"][0]["activity"][0]["calls"], 4)
