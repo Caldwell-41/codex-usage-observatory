@@ -12,6 +12,7 @@ from xml.etree import ElementTree as ET
 from test_comparisons import ALL, ASTRA, SOL, W1, W2, W3, W4, week
 from test_submissions import legacy
 
+from usage import REPORT_FOOTER
 from usage.charts import model_name, percent
 from usage.community import summary
 from usage.data import encode, participant, path_for
@@ -74,6 +75,7 @@ class Charts(TestCase):
             self.assertFalse(data["weekly"])
             self.assertFalse(data["comparisons"])
             self.assertIn("No eligible community", files["README.md"])
+            self.assertTrue(files["README.md"].endswith(REPORT_FOOTER))
             for k, content in files.items():
                 if k.endswith(".svg"):
                     fig = ET.fromstring(content)
@@ -117,6 +119,7 @@ class Charts(TestCase):
             files = artifacts(data)
             page = files["README.md"]
             self.assertNotIn("Astra", page)
+            self.assertTrue(page.endswith(REPORT_FOOTER))
             self.assertIn("1,000,000", page)
             self.assertEqual("Signal" in page, count == 10)
             for name, content in files.items():

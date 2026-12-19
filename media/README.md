@@ -25,3 +25,7 @@ The weekly limit reset partway through 14 and 18 December. The last period was i
 The mean is total weighted tokens divided by total points. The [worked example](../README.md#methodology-v1) explains the rounding and limitations.
 
 [How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)
+
+---
+
+Codex Usage Observatory is an independent project with no affiliation to OpenAI. Estimates reflect the accounts measured. OpenAI’s exact subscription formula is unknown.

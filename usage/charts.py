@@ -354,7 +354,7 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
     if warning and any(r["n"] >= MIN_PAIRS for r in rows):
         explanation += f" The figure on the left uses the latest week with {MIN_PAIRS}+ accounts if available."
     if any(len(items) > 1 for items in by_model.values()):
-        explanation += " Dashed lines show the mean across weeks."
+        explanation += " The dashed line gives each week equal weight."
     top = fig.caption(offset + 101, explanation) + 21
     for model in MODELS:
         if model in by_model:

@@ -4,6 +4,7 @@ import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import REPORT_FOOTER
 from .charts import (
     CAUTION,
     EXAMPLE_OVERALL,
@@ -241,7 +242,7 @@ def artifacts(data):
         "[How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)",
         "",
     ]
-    files["README.md"] = "\n".join(index)
+    files["README.md"] = "\n".join(index) + REPORT_FOOTER
     return {
         name: MARKER + "\n" + content if name.endswith(".svg") else content
         for name, content in files.items()

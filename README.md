@@ -34,9 +34,9 @@ Read the dots from left to right. **Up** means more weighted tokens for the same
 <details>
 <summary><strong>What do the dots and lines mean?</strong></summary>
 
-- **In the one-account example**, vertical lines mark resets. A reset splits a day, so its date appears in both periods. The dashed line shows the mean across all 186 percentage points.
+- **In the one-account example**, vertical lines mark resets. A reset splits a day, so its date appears in both periods. The dashed line shows the mean across all 186 percentage points. Whole-number meter readings make small differences hard to interpret.
 - **In community results**, each dot shows a weekly average. The number below it counts the accounts. A hollow dot means fewer than ten. A gap means no eligible data.
-- **The dashed line across weekly dots** shows their average. Vertical bars through the dots show approximate 95% intervals when available. Longer bars mean more uncertainty.
+- **The dashed line across weekly dots** gives each week equal weight, even when more people contributed in one week. Vertical bars through the dots show approximate 95% intervals when available. Longer bars mean more uncertainty.
 
 </details>
 
@@ -278,3 +278,7 @@ Run `python3 observatory.py charts` to rebuild the README charts. The generator 
 The software and documentation use the [MIT licence](LICENSE). Public v3 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. No data licence was provided for v1 or v2 files. The CC0 release only covers v3 contributions.
 
 Run `python3 -m unittest discover -s tests -v` to test with synthetic sessions. The tests do not read your Codex home.
+
+---
+
+Codex Usage Observatory is an independent project with no affiliation to OpenAI. Estimates reflect the accounts measured. OpenAI’s exact subscription formula is unknown.

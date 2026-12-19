@@ -14,6 +14,7 @@ from unittest.mock import patch
 from test_submissions import W1, W2, legacy
 
 import observatory
+from usage import REPORT_FOOTER
 from usage.community import mean_interval, median_interval, report, summary
 from usage.data import encode, participant, series, validate
 from usage.models import ALL, MODELS, SHORT_LIMIT, V1_MODEL
@@ -311,4 +312,5 @@ class MatchedCommunity(TestCase):
             with redirect_stdout(StringIO()) as out:
                 observatory.community(args)
             self.assertTrue(out.getvalue().startswith("**Private comparison."))
+            self.assertTrue(out.getvalue().rstrip().endswith(REPORT_FOOTER.rstrip()))
             self.assertEqual(list(root.iterdir()), [candidate])
