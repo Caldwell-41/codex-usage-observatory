@@ -13,15 +13,15 @@ Counting prompts or hours can’t reliably tell us whether the same work uses mo
 This is a first attempt. The method may have flaws, and we’ll improve it as we learn. Anyone can use the [MIT-licensed code](LICENSE) and public v3 and v4 measurements released under [CC0](DATA-LICENSE) to reproduce the community analysis and explore new questions as the sample grows.
 
 <picture>
-  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
-  <source media="(max-width: 580px)" srcset="media/community-narrow-light.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="media/community-dark.svg">
-  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Results from fewer than ten accounts are preliminary. The linked table lists values and account counts.">
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Caldwell-41/codex-usage-observatory/community-charts/community-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="https://raw.githubusercontent.com/Caldwell-41/codex-usage-observatory/community-charts/community-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Caldwell-41/codex-usage-observatory/community-charts/community-dark.svg">
+  <img src="https://raw.githubusercontent.com/Caldwell-41/codex-usage-observatory/community-charts/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Results from fewer than ten accounts are preliminary. The linked table lists values and account counts.">
 </picture>
 
 <div align="center">
 
-[All charts and numbers](media/README.md) · [Contribute](#how-do-you-contribute) · [Run privately](#run-a-private-report) · [Methodology](#methodology-v1)
+[All charts and numbers](https://github.com/Caldwell-41/codex-usage-observatory/tree/community-charts) · [Contribute](#how-do-you-contribute) · [Run privately](#run-a-private-report) · [Methodology](#methodology-v1)
 
 </div>
 
@@ -275,7 +275,7 @@ Use `community --stdout` to print without saving, or `community --json` for aggr
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-Run `python3 observatory.py charts` to rebuild the README charts. The generator uses committed v3 and v4 submissions and shows the worked example until a public rate qualifies. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
+GitHub Actions refreshes the public charts after merges to `main`. Run `python3 observatory.py charts` to reproduce them locally in `media/`. The generator uses committed v3 and v4 submissions and shows the worked example until a public rate qualifies. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
 
 </details>
 

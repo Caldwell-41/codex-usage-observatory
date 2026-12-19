@@ -119,18 +119,18 @@ A late contribution for an earlier week can change its estimates and the compari
 
 ## Publishing community charts
 
-On pushes to `main`, Verify rebuilds the gallery in its read-only checkout and flags changes in the job summary. To publish the result, use a clean checkout of `main` after a data merge and run
+Merge the reviewed data PR on `main`. A submission still contains only its single JSON file and passes the trusted base validator. The [workflow](.github/workflows/checks.yml) runs **Verify** and then **Publish community charts**. The README loads the four image variants and links to the [live gallery](https://github.com/Caldwell-41/codex-usage-observatory/tree/community-charts). GitHub may cache the images briefly.
+
+Only the publication job on the upstream repository’s `main` pushes has write access. It starts from a fresh checkout of the verified commit, generates and checks the gallery, then pushes only the Markdown table and generated SVGs to `community-charts`. The job runs serially, skips stale revisions and unchanged output, and never force-pushes. Each gallery commit names the source commit on `main`. To recover from a failed publication, rerun the workflow on the latest `main` commit.
+
+To reproduce the gallery offline from a clean checkout of the source commit, run
 
 ```sh
 python3 observatory.py charts
 python3 observatory.py charts --check
-git diff -- media/
-git status --short -- media/
 ```
 
-Review the generated files in `media/` and open a **separate code PR** for that directory. A submission PR must still contain only its single JSON file. It uses the trusted base validator. The chart command runs locally and never pushes or opens a PR.
-
-For changes to `observatory.py`, `usage/`, `media/` or the [workflow](.github/workflows/checks.yml) itself, **Verify** runs `charts --check` on the proposed merge. It regenerates the gallery in memory and fails if the saved files differ. If a calculation or display change affects the result, run `python3 observatory.py charts`, review the differences and include the updated files in the same code PR. The gallery commit preserves the estimates and decisions published at that revision.
+Local `media/` is ignored by Git. **Verify** rejects tracked media there, regenerates the gallery and checks it against the committed submissions. The empty-dataset example is checked against [reference files](tests/example-gallery). If you intentionally change the example, update those files in the code PR. The local chart command never pushes or opens a PR.
 
 The chart generator requires a clean Git submissions directory. It refuses untracked or modified files and Git index flags that can hide changes (`skip-worktree` and `assume-unchanged`). It reads validated v3 and v4 CC0 files only and accepts no private paths, exports or personal overlays. Running `community --personal` cannot change the gallery. Only generated files carry the marker that permits refreshing or retiring an old chart. Each chart has wide and narrow versions in light and dark colours. The accompanying table gives sample sizes and available estimates.
 
