@@ -37,22 +37,25 @@ def analyse(docs, draws=DRAWS):
     for (week, who, _), doc in docs.items():
         for (model, plan, meter), item in series(doc):
             if item["eligible"]:
-                groups[model, plan, meter, week][who] = item["rate"]
+                groups[model, plan, meter, week][who] = item["rate"], doc["schema"] >= 3
             else:
                 thin += 1
     results, tests = [], []
     for (model, plan, meter, week), now in sorted(groups.items()):
         previous = (date.fromisoformat(week) - DAYS).isoformat()
         old = groups.get((model, plan, meter, previous), {})
-        matched = sorted(now.keys() & old.keys())
-        deltas = [100 * (now[i] - old[i]) / old[i] for i in matched]
+        # v1/v2 clients missed Fast settings recorded outside turn_context.
+        common = now.keys() & old.keys()
+        matched = sorted(i for i in common if now[i][1] == old[i][1])
+        deltas = [100 * (now[i][0] - old[i][0]) / old[i][0] for i in matched]
         row = dict(
             model=model,
             plan=plan,
             meter=meter,
             week=week,
             n=len(now),
-            median=median(now.values()),
+            median=median(rate for rate, _ in now.values()),
+            incompatible=len(common) - len(matched),
             paired=len(matched),
             change=median(deltas) if matched else None,
             flag=False,
@@ -88,6 +91,15 @@ def report(docs):
         lines.append(
             f"| {r['week']} | {r['model']} | {r['plan']} | {r['meter']} | {r['n']} | {r['median']:,.0f} | "
             f"{r['paired']} | {change} | {ci} | {p} | {label} |"
+        )
+    skipped = sum(r["incompatible"] for r in results)
+    if skipped:
+        lines.extend(
+            [
+                "",
+                f"Excluded {skipped} comparisons across the v3 speed-detection change. "
+                "The individual weekly medians still include those observations.",
+            ]
         )
     if not results:
         lines.extend(["", "No eligible contributor-weeks yet. No trend can be inferred."])

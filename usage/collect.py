@@ -133,10 +133,87 @@ def meter_values(limits):
     return tuple(sorted(rows))
 
 
-def parse_session(path, start, end, issues, target, *, coverage=None):
-    previous = model = tier = settings_model = settings_speed = None
-    sid = path.name.split(".jsonl")[0]
+RECOUNT = {"speed not recorded", "nonstandard speed", "nonzero cache writes"}
+CONFLICT = object()
+
+
+def normalise_tier(value):
+    return "standard" if value == "default" else value
+
+
+def turn_usage(stream, sid, issues):
+    """Buffer only usage metadata for one turn, so late settings apply to its first call."""
+    model = settings_model = settings_tier = fallback = explicit = applied = None
     fork = False
+    pending = []
+
+    def resolved():
+        tier = applied if applied is not None else fallback
+        if explicit is not None and tier is not None and explicit != tier:
+            return CONFLICT
+        return explicit if explicit is not None else tier
+
+    for line in stream:
+        if not any(
+            tag in line[:256] for tag in (b'"session_meta"', b'"turn_context"', b'"event_msg"')
+        ):
+            continue
+        if b'"event_msg"' in line[:160] and not any(
+            tag in line[:512]
+            for tag in (
+                b'"token_count"',
+                b'"thread_settings_applied"',
+                b'"task_started"',
+                b'"task_complete"',
+            )
+        ):
+            continue
+        try:
+            data = json.loads(line)
+            item = data["payload"]
+            kind = item["type"] if data["type"] == "event_msg" else data["type"]
+            if kind in ("session_meta", "turn_context", "task_started", "task_complete"):
+                if pending:
+                    yield sid, fork, model, resolved(), pending
+                    pending = []
+                explicit = applied = fallback = model = None
+                if kind == "session_meta":
+                    sid = item.get("id") or sid
+                    fork = bool(item.get("forked_from_id"))
+                    settings_model = settings_tier = None
+                if kind == "turn_context":
+                    model = item.get("model")
+                    explicit = normalise_tier(item.get("service_tier"))
+                    if settings_model in (None, model):
+                        fallback = settings_tier
+            elif data["type"] == "event_msg" and kind == "thread_settings_applied":
+                settings = item.get("thread_settings") or {}
+                tier = normalise_tier(settings.get("service_tier"))
+                if tier is None:
+                    continue
+                settings_model, settings_tier = settings.get("model"), tier
+                if settings_model in (None, model):
+                    applied = tier if applied in (None, tier) else CONFLICT
+            elif data["type"] == "event_msg" and kind == "token_count":
+                pending.append((data["timestamp"], item.get("info"), item.get("rate_limits")))
+        except (AttributeError, TypeError, KeyError, ValueError, RecursionError):
+            issues["undated unreadable records"] += 1
+    if pending:
+        yield sid, fork, model, resolved(), pending
+
+
+def event_key(sid, when, total, kind, model):
+    # Keep the old identity when a newer collector discovers a tier.
+    kind = "target" if kind == "excluded" else kind
+    if kind == "target" and model == V1_MODEL:
+        kind = "astra"
+    return sha256(json.dumps([sid, when, total, kind], sort_keys=True).encode()).hexdigest()
+
+
+def parse_session(path, start, end, issues, target, *, coverage=None):
+    previous = None
+    sid = path.name.split(".jsonl")[0]
+    want_start, want_end = coverage or (start, end)
     opener = open
     if path.suffix == ".zst":
         if zstd is None:
@@ -146,127 +223,96 @@ def parse_session(path, start, end, issues, target, *, coverage=None):
     elif path.suffix == ".gz":
         opener = gzip.open
     with opener(path, "rb") as stream:
-        for line in stream:
-            # Skip message bodies, tools and responses before decoding JSON.
-            if not any(
-                tag in line[:256]
-                for tag in (b'"session_meta"', b'"turn_context"', b'"event_msg"', b'"token_count"')
-            ):
-                continue
-            if b'"event_msg"' in line[:160] and not (
-                b'"token_count"' in line[:512] or b'"thread_settings_applied"' in line[:512]
-            ):
-                continue
-            try:
-                data = json.loads(line)
-                item = data["payload"]
-                if data["type"] == "session_meta":
-                    sid = item.get("id") or sid
-                    fork = bool(item.get("forked_from_id"))
-                    continue
-                if data["type"] == "turn_context":
-                    model, tier = item.get("model"), item.get("service_tier")
-                    if tier is None and settings_model in (None, model):
-                        tier = settings_speed
-                    continue
-                if data["type"] == "event_msg" and item.get("type") == "thread_settings_applied":
-                    # May occur after turn_context. Read only the matching model and tier.
-                    settings = item.get("thread_settings") or {}
-                    settings_model = settings.get("model")
-                    settings_speed = settings.get("service_tier")
-                    if settings_model in (None, model):
-                        tier = settings_speed
-                    continue
-                if data["type"] != "event_msg" or item.get("type") != "token_count":
-                    continue
-                when = timestamp(data["timestamp"])
-                info = item.get("info") or {}
-                total, last = info.get("total_token_usage"), info.get("last_token_usage")
-                prior = previous
-                if total:
-                    previous = total
-                if not start <= when < end:
-                    continue
-                limits = item.get("rate_limits") or {}
-                if limits.get("limit_id") not in (None, "codex"):
-                    if total == prior or not total:
+        for sid, fork, model, tier, records in turn_usage(stream, sid, issues):
+            for raw_time, info, limits in records:
+                when = None
+                changed = False
+                try:
+                    when = timestamp(raw_time)
+                    info = info or {}
+                    total, last = info.get("total_token_usage"), info.get("last_token_usage")
+                    prior = previous
+                    if total:
+                        previous = total
+                    if not start <= when < end:
                         continue
-                    issues["unrecognised meter"] += 1
-                    limits = {}
-                plan = limits.get("plan_type")
-                plan = plan if plan in PLANS else "unknown"
-                meters = meter_values(limits)
-                kind, selected, speed = "reading", target, "unrecorded"
-                uncached = cached = output = writes = 0
-                if total and total != prior:
-                    kind = "other"
-                    in_range = not coverage or coverage[0] <= when < coverage[1]
-                    if not last:
-                        issues["missing call counts"] += 1
-                    elif model == REVIEW:
-                        kind = "review"
-                    elif model not in MODELS:
-                        if in_range:
-                            issues["unregistered model calls"] += 1
-                    elif target != ALL and model != target:
-                        if in_range:
-                            issues[f"other model calls / {model}"] += 1
-                    elif tier is not None and tier not in SPEEDS | {"default"}:
-                        issues["unsupported speed"] += 1
-                    else:
-                        inp, read, out, reasoning, write = [last.get(k, 0) for k in FIELDS]
-                        if (
-                            not all(k in last for k in FIELDS[:3])
-                            or not integers([inp, read, out, reasoning, write])
-                            or read > inp
-                            or reasoning > out
-                            or not (inp or out)
-                        ):
-                            issues["invalid token fields"] += 1
+                    changed = bool((total and total != prior) or (last and not total))
+                    # Padding can affect exclusion but does not count towards weekly warnings.
+                    warnings = issues if want_start <= when < want_end else Counter()
+                    limits = limits or {}
+                    if limits.get("limit_id") not in (None, "codex"):
+                        if total == prior or not total:
+                            continue
+                        warnings["unrecognised meter"] += 1
+                        limits = {}
+                    plan = limits.get("plan_type")
+                    plan = plan if plan in PLANS else "unknown"
+                    meters = meter_values(limits)
+                    kind, selected, speed = "reading", target, "unrecorded"
+                    uncached = cached = output = writes = 0
+                    if total and total != prior:
+                        kind = "other"
+                        if not last:
+                            warnings["missing call counts"] += 1
+                        elif model == REVIEW:
+                            kind = "review"
+                        elif model not in MODELS:
+                            warnings["unregistered model calls"] += 1
+                        elif target != ALL and model != target:
+                            warnings[f"other model calls / {model}"] += 1
+                        elif tier is CONFLICT:
+                            warnings["conflicting speed settings"] += 1
+                        elif tier is not None and tier not in SPEEDS:
+                            warnings["unsupported speed"] += 1
                         else:
-                            speed = "standard" if tier == "default" else tier or "unrecorded"
-                            selected = model
-                            uncached, cached, output, writes = inp - read, read, out, write
-                            kind = "target" if speed in STANDARD and not writes else "excluded"
-                            if speed == "unrecorded":
-                                issues["speed not recorded"] += 1
-                            if speed not in STANDARD:
-                                issues["nonstandard speed"] += 1
-                            if writes:
-                                issues["nonzero cache writes"] += 1
-                            if any(
-                                total.get(k, 0) - (prior or {}).get(k, 0) != last.get(k, 0)
-                                for k in FIELDS[:3]
-                            ) and not (fork and prior is None):
-                                issues["cumulative mismatch"] += 1
-                elif last and not total:
-                    issues["missing cumulative totals"] += 1
-                    kind = "other"
-                if kind == "reading" and not meters:
-                    continue
-                # Copies of the same session have the same call key, even across machines.
-                # Older exports may lack the tier. Its discovery must not create another call.
-                key_kind = "target" if kind == "excluded" else kind
-                if key_kind == "target" and selected == V1_MODEL:
-                    key_kind = "astra"
-                ident = [sid, when, total, key_kind]
-                key = sha256(json.dumps(ident, sort_keys=True).encode()).hexdigest()
-                yield Event(
-                    when,
-                    key,
-                    plan,
-                    kind,
-                    int(kind != "reading"),
-                    uncached,
-                    cached,
-                    output,
-                    meters,
-                    selected,
-                    speed,
-                    writes,
-                ).check()
-            except (TypeError, ValueError, AttributeError, KeyError, OverflowError):
-                issues["unreadable usage event"] += 1
+                            inp, read, out, reasoning, write = [last.get(k, 0) for k in FIELDS]
+                            if (
+                                not all(k in last for k in FIELDS[:3])
+                                or not integers([inp, read, out, reasoning, write])
+                                or read > inp
+                                or reasoning > out
+                                or not (inp or out)
+                            ):
+                                warnings["invalid token fields"] += 1
+                            else:
+                                speed = tier or "unrecorded"
+                                selected = model
+                                uncached, cached, output, writes = inp - read, read, out, write
+                                kind = "target" if speed in STANDARD and not writes else "excluded"
+                                if any(
+                                    total.get(k, 0) - (prior or {}).get(k, 0) != last.get(k, 0)
+                                    for k in FIELDS[:3]
+                                ) and not (fork and prior is None):
+                                    warnings["cumulative mismatch"] += 1
+                    elif last and not total:
+                        warnings["missing cumulative totals"] += 1
+                        kind = "other"
+                    if kind == "reading" and not meters:
+                        continue
+                    key = event_key(sid, when, total, kind, selected)
+                    yield Event(
+                        when,
+                        key,
+                        plan,
+                        kind,
+                        int(kind != "reading"),
+                        uncached,
+                        cached,
+                        output,
+                        meters,
+                        selected,
+                        speed,
+                        writes,
+                    ).check()
+                except (TypeError, ValueError, AttributeError, KeyError, OverflowError):
+                    if when is None:
+                        issues["undated unreadable records"] += 1
+                    elif want_start <= when < want_end:
+                        issues["unreadable usage event"] += 1
+                    if changed:
+                        # An unreadable counter must not shift a call's cost onto nearby valid calls.
+                        key = event_key(sid, when, total, "other", target)
+                        yield Event(when, key, "unknown", "other", 1, 0, 0, 0, (), target).check()
 
 
 def collect(roots, imports, start, end, model=DEFAULT_MODEL, *, coverage=None):
@@ -274,6 +320,7 @@ def collect(roots, imports, start, end, model=DEFAULT_MODEL, *, coverage=None):
         raise ValueError("Unsupported model")
     issues = Counter()
     events = {}
+    want_start, want_end = coverage or (start, end)
 
     def add(event):
         if event.key in events:
@@ -290,7 +337,8 @@ def collect(roots, imports, start, end, model=DEFAULT_MODEL, *, coverage=None):
                 ):
                     raise ValueError("Conflicting copies of the same event")
                 event = old
-            issues["duplicate copies"] += 1
+            if want_start <= event.time < want_end:
+                issues["duplicate copies"] += 1
         events[event.key] = event
 
     for root in roots:
@@ -331,8 +379,14 @@ def collect(roots, imports, start, end, model=DEFAULT_MODEL, *, coverage=None):
                     header["issues"].values()
                 ):
                     raise ValueError("Invalid private device export")
-                issues.update(header["issues"])
-                want_start, want_end = coverage or (start, end)
+                # Older headers have no event times. Never attribute their totals to this week.
+                source_warnings = sum(
+                    n
+                    for k, n in header["issues"].items()
+                    if k not in RECOUNT and k != "duplicate copies"
+                )
+                if source_warnings:
+                    issues["source warnings (entire device export)"] += source_warnings
                 a, b = header["start"], header["end"]
                 if not (math.isfinite(a) and math.isfinite(b) and a < b):
                     raise ValueError("Invalid private device export")
@@ -368,6 +422,15 @@ def collect(roots, imports, start, end, model=DEFAULT_MODEL, *, coverage=None):
             RecursionError,
         ):
             raise ValueError("Invalid private device export") from None
+    for e in events.values():
+        if not e.tracked or not want_start <= e.time < want_end:
+            continue
+        if e.speed == "unrecorded":
+            issues["speed not recorded"] += e.calls
+        if e.speed not in STANDARD:
+            issues["nonstandard speed"] += e.calls
+        if e.writes:
+            issues["nonzero cache writes"] += e.calls
     return sorted(events.values(), key=lambda x: (x.time, x.key)), issues
 
 
@@ -377,7 +440,11 @@ def save_private(path, events, issues, start, end, model=DEFAULT_MODEL):
     ):
         raise ValueError("Export selection differs from the events")
     # Discovery of other registered names is local to the scanner.
-    safe = {key: n for key, n in issues.items() if not key.startswith("other model calls / ")}
+    safe = {
+        key: n
+        for key, n in issues.items()
+        if key not in RECOUNT and not key.startswith("other model calls / ")
+    }
     with path.open("x", encoding="utf-8") as stream:
         print(
             json.dumps(dict(format="private-v3", model=model, issues=safe, start=start, end=end)),

@@ -4,6 +4,7 @@ import base64
 import json
 import subprocess
 import time
+from hashlib import sha256
 
 from .data import (
     MAX_BYTES,
@@ -107,14 +108,21 @@ def publish(raw, existing, login, request=api):
     return pr["html_url"]
 
 
-def submit(path, existing, publish_now, coverage, login=None, accept_cc0=False):
+def submit(path, existing, publish_now, coverage, login=None, accept_cc0=False, expected_sha=None):
     require(path.is_file() and not path.is_symlink(), "Expected a regular prepared file")
     with path.open("rb") as f:
         raw = f.read(MAX_BYTES + 1)
+    checksum = sha256(raw).hexdigest()
+    if expected_sha is not None:
+        require(
+            expected_sha.lower() == checksum,
+            "File differs from the reviewed SHA-256. Preview it again before sharing.",
+        )
     doc = validate(raw)
     print(review(doc, existing))
     print(NOTICE)
     print(raw.decode())
+    print(f"Preview SHA-256: {checksum}")
     if not publish_now:
         if login:
             print(f"Intended public account: {login} (checked only at publication).")

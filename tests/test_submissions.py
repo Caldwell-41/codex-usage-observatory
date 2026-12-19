@@ -12,11 +12,13 @@ from unittest.mock import patch
 from usage.collect import Event, timestamp
 from usage.community import adjust, analyse, report
 from usage.data import (
+    MAX_BYTES,
     check_addition,
     encode,
     packet,
     participant,
     public_path,
+    review,
     validate,
 )
 from usage.gate import verify
@@ -127,6 +129,35 @@ class Submissions(TestCase):
                 submit(file, {}, True, True, None, True)
             run.assert_not_called()
 
+    def test_preview_checksum_refuses_changed_file_before_network(self):
+        with (
+            TemporaryDirectory() as tmp,
+            redirect_stdout(StringIO()) as output,
+            patch("usage.publish.publish") as publish_file,
+        ):
+            path = Path(tmp) / "candidate.json"
+            raw = encode(sample())
+            path.write_bytes(raw)
+            submit(path, {}, False, False)
+            checksum = output.getvalue().split("Preview SHA-256: ")[1].splitlines()[0]
+            self.assertEqual(len(checksum), 64)
+            path.write_bytes(encode(sample(amount=300000)))
+            with self.assertRaisesRegex(ValueError, "differs from the reviewed"):
+                submit(path, {}, True, True, "visitor", True, checksum)
+            publish_file.assert_not_called()
+            path.write_bytes(raw)
+            submit(path, {}, True, True, "visitor", True, checksum)
+            publish_file.assert_called_once_with(raw, {}, "visitor")
+
+    def test_large_jump_requests_review_and_oversize_file_offers_recovery(self):
+        doc = sample()
+        doc["spans"] = doc["spans"][:1]
+        doc["spans"][0]["end"] = 25
+        doc["spans"][0]["activity"][0].update(calls=1, context="short", uncached=100)
+        self.assertIn("10 points per call", review(validate(encode(doc)), {}))
+        with self.assertRaisesRegex(ValueError, "one model"):
+            validate(b" " * (MAX_BYTES + 1))
+
     def test_account_mismatch_stops_before_any_write(self):
         calls = []
 
@@ -230,6 +261,17 @@ class Community(TestCase):
         self.assertEqual(thin, 1)
         self.assertEqual(rows[-1]["paired"], 9)
         self.assertNotIn("ci", rows[-1])
+
+    def test_legacy_to_v3_collector_switch_cannot_trigger_a_signal(self):
+        docs = {}
+        for i in range(12):
+            docs[W1, i, V1_MODEL] = legacy(2, amount=100000 + i)
+            docs[W2, i, V1_MODEL] = sample(W2, 50000 + i)
+        rows, _ = analyse(docs, 100)
+        self.assertEqual(rows[-1]["n"], 12)
+        self.assertEqual(rows[-1]["paired"], 0)
+        self.assertFalse(rows[-1]["flag"])
+        self.assertIn("Excluded 12 comparisons", report(docs))
 
     def test_multiplicity_and_interval_crossing(self):
         tests = [

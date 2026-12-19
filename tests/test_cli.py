@@ -64,3 +64,36 @@ class CLIWorkflow(TestCase):
             self.assertIn("99 weighted", cli("validate", packet))
             self.assertIn("Preview only", cli("submit", packet))
             self.assertEqual(session.read_text(), original)
+
+    def test_reprepare_after_adding_a_device_preserves_the_first_preview(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            area = root / "sessions"
+            area.mkdir()
+            (area / "first.jsonl").write_text(jsonl())
+            args = [
+                sys.executable,
+                str(CLI),
+                "prepare",
+                "--week",
+                "2025-10-06",
+                "--home",
+                str(root),
+                "--out",
+                str(root / "out"),
+            ]
+            subprocess.run(args, check=True, capture_output=True)
+            original = next((root / "out").glob("candidate*.json"))
+            prior = original.read_bytes()
+            (area / "second.jsonl").write_text(
+                jsonl().replace("sensitive-session", "another-session")
+            )
+            second = subprocess.check_output(args, text=True)
+            repeated = subprocess.check_output(args, text=True)
+            self.assertEqual(original.read_bytes(), prior)
+            files = set((root / "out").glob("candidate*.json"))
+            self.assertEqual(len(files), 2)
+            newer = (files - {original}).pop()
+            self.assertIn(str(newer), second)
+            self.assertIn(str(newer), repeated)
+            self.assertEqual(json.loads(newer.read_text())["spans"][0]["activity"][0]["calls"], 4)

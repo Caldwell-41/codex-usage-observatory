@@ -6,13 +6,17 @@ import json
 import os
 import subprocess
 from datetime import date, datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 
 from usage.collect import collect, save_private, stamp, timestamp
 from usage.community import report
 from usage.data import (
     DAYS,
+    MAX_BYTES,
+    MAX_SPANS,
     NOTICE,
+    TOO_LARGE,
     conflicts,
     digest,
     encode,
@@ -97,6 +101,9 @@ def parser():
     )
     cmd.add_argument("--account", help="GitHub login to verify before uploading")
     cmd.add_argument(
+        "--sha256", help="Refuse a changed file using the SHA-256 printed by the offline preview"
+    )
+    cmd.add_argument(
         "--accept-cc0",
         action="store_true",
         help="I have the right to share the reviewed aggregates and dedicate them under CC0 1.0",
@@ -159,6 +166,25 @@ def community(args):
         print("Saved", path)
 
 
+def save_candidate(path, raw):
+    """Never overwrite an earlier review or approval when the inputs change."""
+    tag = sha256(raw).hexdigest()[:12]
+    for dest in (path, path.with_name(f"{path.stem}-{tag}.json")):
+        try:
+            with dest.open("xb") as f:
+                f.write(raw)
+            return dest
+        except FileExistsError:
+            if (
+                not dest.is_symlink()
+                and dest.is_file()
+                and dest.stat().st_size == len(raw)
+                and dest.read_bytes() == raw
+            ):
+                return dest
+    raise ValueError("These candidate names are in use. Set --out to a new private directory.")
+
+
 def local(args):
     now = datetime.now(timezone.utc)
     if args.command == "prepare":
@@ -202,13 +228,8 @@ def local(args):
         print(NOTICE)
         print(raw.decode())
         print("Verify dates, plan, totals, device coverage, exclusions and speed before sharing.")
-        dest = out / f"candidate-{args.model}-{args.week}.json"
-        if dest.exists() and not dest.is_symlink() and dest.read_bytes() == raw:
-            print("Identical local file already exists.", dest)
-        else:
-            with dest.open("xb") as f:
-                f.write(raw)
-            print("Local only.", dest)
+        dest = save_candidate(out / f"candidate-{args.model}-{args.week}.json", raw)
+        print("Local only.", dest)
         return
     body, charts = personal(rows, issues, start, end, args.model)
     dest = out / now.strftime("report-%Y%m%dT%H%M%S-%fZ")
@@ -226,8 +247,11 @@ def local(args):
         ):
             doc = packet(rows, week)
             raw = encode(doc)
-            validate(raw)
-            (dest / f"week-{week}-{args.model}.json").write_bytes(raw)
+            if len(raw) > MAX_BYTES or len(doc["spans"]) > MAX_SPANS:
+                print(f"Skipped weekly JSON for {week}. {TOO_LARGE}")
+            else:
+                validate(raw)
+                (dest / f"week-{week}-{args.model}.json").write_bytes(raw)
         week += DAYS
     print(body)
     print("Private report", dest / "report.md")
@@ -248,6 +272,7 @@ def main():
                 args.confirm_coverage,
                 args.account,
                 args.accept_cc0,
+                args.sha256,
             )
         elif args.command == "validate":
             print(review(read_file(args.file), history(ROOT)))

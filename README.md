@@ -37,7 +37,7 @@ python3 observatory.py analyse --model gpt-6.2-sol --days 21
 
 - **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
 - **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
-- **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period.
+- **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
 - **Speed** comes from Codex settings when available. Fast and other nonstandard tiers stay out of Standard estimates. Missing speed is labelled `unrecorded` and provisionally treated as Standard.
 - **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence. Never add the two meters together.
 
@@ -87,7 +87,7 @@ Closing a PR or deleting a file cannot recall copies in forks, Git history or ar
 python3 observatory.py prepare --model all
 ```
 
-2. Check the warnings, coverage, models and exact JSON. Verify that unrecorded speeds were Standard. Replace `PATH_TO_CANDIDATE` with the path printed by `prepare`. You can preview the file again offline.
+2. Check the warnings, coverage, models and exact JSON. Verify that unrecorded speeds were Standard. Replace `PATH_TO_CANDIDATE` with the path printed by `prepare`. Preview the file offline and keep the SHA-256 value it prints. This value identifies exactly which file you reviewed.
 
 ```sh
 python3 observatory.py submit "PATH_TO_CANDIDATE"
@@ -95,14 +95,20 @@ python3 observatory.py submit "PATH_TO_CANDIDATE"
 
 3. **Only if you want to publish**, read the [data terms](DATA-LICENSE). You must have the right to share these numbers and agree to release them under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Anyone can reuse them, including commercially, without attribution. Stop here if unsure.
 
-4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. The tool checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
+4. Install [GitHub CLI](https://cli.github.com/), sign in and replace `YOUR_LOGIN` with the GitHub handle you intend to make public. Replace `PREVIEW_SHA256` with the value from step 2. With `--sha256`, the tool stops if the file has changed. It checks the active account before creating a fork, branch or commit. It uploads that one JSON file without staging your local files.
 
 ```sh
 gh auth login --hostname github.com
-python3 observatory.py submit "PATH_TO_CANDIDATE" --account YOUR_LOGIN --publish --confirm-coverage --accept-cc0
+python3 observatory.py submit "PATH_TO_CANDIDATE" --account YOUR_LOGIN --sha256 PREVIEW_SHA256 --publish --confirm-coverage --accept-cc0
 ```
 
 5. Open the returned PR link. The owner checks **Verify**, reviews the data and decides whether to merge. If opening the PR fails after upload, check your public branch before retrying. Automated checks can catch inconsistencies and duplicates. They cannot authenticate the underlying logs.
+
+### If you need to prepare again
+
+You can safely repeat `prepare` after adding a device. Identical data reuses the same candidate. Changed data gets a separate filename. Preview the newly printed path before sharing.
+
+A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private report is still available. Retry with a single model and matching exports from the other devices, or keep the week private. Never split a week into multiple PRs.
 
 ## Ask a coding agent
 
@@ -122,6 +128,6 @@ The report compares each person with themselves across adjacent weeks on the sam
 
 ## Licences
 
-The software and documentation use the [MIT licence](LICENSE). Public v3 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. Older submissions retain their original terms.
+The software and documentation use the [MIT licence](LICENSE). Public v3 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. No data licence was provided for v1 or v2 files. The CC0 release only covers v3 contributions.
 
 Run `python3 -m unittest discover -s tests -v` to test with synthetic sessions. The tests do not read your Codex home.

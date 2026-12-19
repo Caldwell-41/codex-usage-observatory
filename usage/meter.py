@@ -8,6 +8,7 @@ from .collect import METERS, stamp
 from .models import ALL, MODELS, V1_MODEL, model_of
 
 STEP = 600
+EXPIRY_JITTER = 20
 
 
 @dataclass
@@ -106,7 +107,10 @@ def measure(events, start, end, model=None):
     blocked = {name: excluded_times(events, name) for name in observed}
     issues = Counter()
     windows = defaultdict(list)
+    missing = []
     for event in events:
+        if not event.meters and event.kind in {"other", "target", "excluded"}:
+            missing.append(event.time)
         if start <= event.time < end:
             issues[event.kind + " calls"] += event.calls
             if event.tracked:
@@ -118,17 +122,30 @@ def measure(events, start, end, model=None):
 
     result = []
     for duration, readings in windows.items():
-        # The expiry can jitter by seconds. Split before rounding call times.
+        # A delayed copy from a closed window must never restart its successor at zero.
+        # Discard it only on this meter. Another meter on the same event can still be current.
         groups = []
+        closed = set()
         for event, expiry, used in readings:
-            if (
-                not groups
-                or event.plan != groups[-1][0][0].plan
-                or abs(expiry - groups[-1][0][1]) > 20
-            ):
+            if groups:
+                previous = groups[-1][0][1]
+                if abs(expiry - previous) > EXPIRY_JITTER:
+                    if any(abs(expiry - old) <= EXPIRY_JITTER for old in closed):
+                        if start <= event.time < end:
+                            issues[f"superseded {METERS[duration]} readings"] += 1
+                        continue
+                    closed.add(previous)
+                    groups.append([])
+                elif event.plan != groups[-1][0][0].plan:
+                    groups.append([])
+            else:
                 groups.append([])
             groups[-1].append((event, expiry, used))
 
+        # A missing reading can also span a long idle gap. The next balance on each
+        # meter is uncertain unless a new window opened in the meantime.
+        gaps = iter(missing)
+        gap = next(gaps, None)
         prior_expiry = prior_high = None
         segment = 0
         for group in groups:
@@ -136,7 +153,7 @@ def measure(events, start, end, model=None):
             first = group[0][0]
             opening = expiry - duration * 60
             # Never charge an unknown starting percentage to one call.
-            if prior_expiry is not None and abs(expiry - prior_expiry) <= 20:
+            if prior_expiry is not None and abs(expiry - prior_expiry) <= EXPIRY_JITTER:
                 high = prior_high
             elif abs(first.time - opening) <= 1800:
                 high = 0
@@ -145,6 +162,10 @@ def measure(events, start, end, model=None):
             segment += 1
             slots = {}
             for event, _, used in group:
+                uncertain = False
+                while gap is not None and gap <= event.time:
+                    uncertain = gap >= opening - EXPIRY_JITTER
+                    gap = next(gaps, None)
                 if event.time < start:
                     high = max(high or 0, used)
                     continue
@@ -156,6 +177,8 @@ def measure(events, start, end, model=None):
                 )
                 b.end = max(b.end, used)
                 b.record(event)
+                if uncertain and not b.reason:
+                    b.reason = "mixed or missing meter"
 
             previous_model = None
             for t, b in slots.items():

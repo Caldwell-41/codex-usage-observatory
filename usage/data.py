@@ -14,6 +14,12 @@ from .models import ALL, MODELS, SHORT_LIMIT, SPEEDS, STANDARD, V1_MODEL, V2_MOD
 from .stats import group
 
 MAX_BYTES = 1024 * 1024
+MAX_SPANS = 2200
+TOO_LARGE = (
+    "The public limit is 1 MiB and 2,200 spans per week. "
+    "Run prepare for one model with --model MODEL_ID and matching device exports. "
+    "If it still exceeds the limit, keep the week private."
+)
 DAYS = timedelta(days=7)
 PATH = re.compile(
     r"submissions/(\d{4}-\d{2}-\d{2})/([a-f0-9]{24})(?:\.([a-z0-9.-]+))?\.json", re.ASCII
@@ -180,7 +186,7 @@ def check_activity(row):
 
 
 def validate(raw):
-    require(len(raw) <= MAX_BYTES, "Submission exceeds 1 MiB")
+    require(len(raw) <= MAX_BYTES, TOO_LARGE)
     try:
         doc = json.loads(raw)
         require(encode(doc) == raw, "Use the exact generated JSON")
@@ -215,7 +221,8 @@ def validate(raw):
         "Choose a completed Monday–Sunday GMT week",
     )
     rows = doc["spans"]
-    require(type(rows) is list and 1 <= len(rows) <= 2200, "No usable data or too many spans")
+    require(type(rows) is list and rows, "No usable data")
+    require(len(rows) <= MAX_SPANS, TOO_LARGE)
     previous = {}
     window_start_day = {}
     last_key = None
@@ -376,6 +383,17 @@ def review(doc, existing):
         if unknown:
             lines.append(
                 f"Speed unrecorded on {unknown} calls. Confirm standard speed before sharing."
+            )
+        jumps = [
+            r
+            for r in rows
+            if r.get("status", "isolated") == "isolated"
+            and r["end"] - r["start"] >= 10 * sum(a["calls"] for a in activities(doc, r))
+        ]
+        if jumps:
+            lines.append(
+                f"Review activity with at least 10 points per call in {len(jumps)} recorded period{'s' if len(jumps) != 1 else ''}. "
+                "Check for missing work or delayed readings."
             )
         for status_name in ("mixed", "excluded"):
             spans = [r for r in rows if r.get("status") == status_name]

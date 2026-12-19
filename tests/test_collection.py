@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from test_measurement import WEEK, T
+from test_measurement import WEEK, T, event
 from test_submissions import W1, legacy, sample
 
 from usage.collect import collect, parse_session, save_private
@@ -82,6 +82,97 @@ class Collection(TestCase):
 
     def read(self, model=ALL):
         return collect([self.root], [], T, T + WEEK, model)
+
+    def test_superseded_five_hour_reading_cannot_reopen_reset_or_lose_weekly_data(self):
+        old, new = T + 18000, T + 36000
+        stream = [
+            event(minute, i, hour=(expiry, used))
+            for i, (minute, expiry, used) in enumerate(
+                [
+                    (0, old, 0),
+                    (245, old, 40),
+                    (300, new, 2),
+                    (303, new, 6),
+                    (304, old + 6, 41),
+                    (306, new - 3, 7),
+                    (317, new, 9),
+                ]
+            )
+        ]
+        rows, issues = measure(stream, T, T + WEEK, ALL)
+        self.assertEqual(sum(b.points for b in rows if b.meter == "five_hour"), 49)
+        doc = validate(encode(packet(rows, MONDAY)))
+        totals = {k[2]: item for k, item in series(doc)}
+        self.assertEqual(totals["weekly"]["points"], 6)
+        self.assertEqual(totals["weekly"]["calls"], 7)
+        self.assertEqual(totals["five_hour"]["calls"], 6)
+        self.assertEqual(totals["five_hour"]["points"], 49)
+        self.assertEqual(issues["superseded five_hour readings"], 1)
+
+    def test_partial_and_late_tier_settings_never_admit_fast_calls(self):
+        for explicit, applied, late in [
+            ("priority", None, False),
+            (None, "priority", True),
+            ("priority", "default", False),
+            ("default", "priority", True),
+        ]:
+            with self.subTest(explicit=explicit, applied=applied, late=late):
+                session(self.path, [(1, SOL, 1, applied, 200, 0)])
+                records = list(map(json.loads, self.path.read_text().splitlines()))
+                if explicit:
+                    records[1]["payload"]["service_tier"] = explicit
+                if applied is None:
+                    del records[2]["payload"]["thread_settings"]["service_tier"]
+                if late:
+                    records.append(records.pop(2))
+                self.path.write_text("\n".join(map(json.dumps, records)))
+                events, _ = self.read()
+                self.assertEqual(len(events), 1)
+                self.assertNotEqual(events[0].kind, "target")
+                if explicit is None or applied is None:
+                    self.assertEqual(events[0].speed, "priority")
+
+    def test_bad_meter_on_changed_total_blocks_surrounding_work(self):
+        for field, value in (("used_percent", 1.5), ("resets_at", None), ("resets_at", T - 700)):
+            with self.subTest(field=field):
+                session(
+                    self.path,
+                    [
+                        (1, SOL, 1, "default", 1000, 0),
+                        (11, SOL, 2, "default", 900000, 0),
+                        (21, SOL, 5, "default", 1000, 0),
+                        (100, SOL, 6, "default", 1000, 0),
+                    ],
+                )
+                records = list(map(json.loads, self.path.read_text().splitlines()))
+                records[8]["payload"]["rate_limits"]["primary"][field] = value
+                self.path.write_text("\n".join(map(json.dumps, records)))
+                events, issues = self.read()
+                self.assertEqual(issues["unreadable usage event"], 1)
+                rows, _ = measure(events, T, T + WEEK, ALL)
+                doc = validate(encode(packet(rows, MONDAY)))
+                values = next(series(doc))[1]
+                self.assertEqual((values["calls"], values["points"]), (1, 1))
+                self.assertEqual(events[1].kind, "other")
+                self.assertFalse(events[1].meters)
+
+    def test_invalid_call_after_idle_gap_does_not_shift_points_to_a_later_call(self):
+        session(
+            self.path,
+            [
+                (1, SOL, 1, "default", 100, 0),
+                (90, SOL, 2, "default", 900000, 0),
+                (220, SOL, 26, "default", 100, 0),
+                (250, SOL, 27, "default", 100, 0),
+            ],
+        )
+        records = list(map(json.loads, self.path.read_text().splitlines()))
+        records[8]["payload"]["rate_limits"]["primary"]["used_percent"] = 1.5
+        self.path.write_text("\n".join(map(json.dumps, records)))
+        rows, _ = measure(self.read()[0], T, T + WEEK, ALL)
+        doc = validate(encode(packet(rows, MONDAY)))
+        self.assertEqual(next(series(doc))[1]["points"], 2)
+        self.assertEqual(doc["spans"][1]["status"], "excluded")
 
     def test_one_scan_covers_catalogue_and_does_not_pool_rates(self):
         self.assertTrue({V1_MODEL, SOL, "gpt-6.1-terra", "gpt-6-luna"} <= MODELS.keys())
@@ -222,6 +313,33 @@ class Collection(TestCase):
             body, _ = personal(rows, issues, T, T + WEEK, choice)
             rates.append(next(line for line in body.splitlines() if "Raw per 1%" in line))
         self.assertEqual(rates[0], rates[1])
+
+    def test_scoped_diagnostics_are_rebuilt_after_import_and_deduplication(self):
+        session(
+            self.path,
+            [
+                (1, SOL, 1, None, 100, 0),
+                (35, SOL, 2, None, 100, 0),
+                (90, SOL, 7, "priority", 100, 5),
+            ],
+        )
+        exported, checks = self.read()
+        self.assertEqual(checks["speed not recorded"], 2)
+        src = self.root / "device.jsonl"
+        save_private(src, exported, checks, T, T + WEEK, ALL)
+        # Simulate the whole-device warning counters in an earlier v3 header.
+        lines = src.read_text().splitlines()
+        header = json.loads(lines[0])
+        header["issues"] = dict(checks, **{"unreadable usage event": 2})
+        lines[0] = json.dumps(header)
+        src.write_text("\n".join(lines))
+        for roots in ([], [self.root]):
+            _, warnings = collect(roots, [src], T, T + WEEK, ALL, coverage=(T + 1800, T + 3600))
+            self.assertEqual(warnings["speed not recorded"], 1)
+            self.assertEqual(warnings["nonstandard speed"], 0)
+            self.assertEqual(warnings["nonzero cache writes"], 0)
+            self.assertEqual(warnings["unreadable usage event"], 0)
+            self.assertEqual(warnings["source warnings (entire device export)"], 2)
 
     def test_model_discovery_does_not_count_lookback_or_lookahead(self):
         session(
