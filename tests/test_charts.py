@@ -27,12 +27,20 @@ def cohort(day, people, amounts, **options):
     }
 
 
+def interval_bars(fig):
+    """Count vertical bars at observed dates, ignoring rules and warning decorations."""
+    positions = {dot.get("cx") for dot in fig.iter(SVG + "circle")}
+    return sum(
+        line.get("x1") == line.get("x2") and line.get("x1") in positions
+        for line in fig.iter(SVG + "line")
+    )
+
+
 class Charts(TestCase):
     def test_missing_weeks_break_lines_and_the_period_mean_weights_weeks_equally(self):
         docs = {}
         for week_id, count, value in [
             (W1, 30, 100_000_000),
-            (W2, 9, 150_000_000),
             (W3, 20, 200_000_000),
             (W4, 10, 300_000_000),
         ]:
@@ -46,7 +54,7 @@ class Charts(TestCase):
             self.assertIn("3-week mean", labels)
             self.assertEqual(labels[labels.index("3-week mean") + 1], "20M")
             self.assertIn("30M", labels)
-            self.assertIn("10 people", labels)
+            self.assertIn("10 accounts", labels)
             self.assertEqual(len(list(fig.iter(SVG + "circle"))), 3)
             # One sloped segment from W3 to W4. Never join across W2.
             lines = [
@@ -56,16 +64,75 @@ class Charts(TestCase):
             ]
             self.assertEqual(len(lines), 1)
 
-    def test_empty_or_thin_data_never_draws_an_estimate(self):
-        for docs in ({}, cohort(W1, 9, {ASTRA: 300000000})):
-            files = artifacts(summary(docs, 100))
-            self.assertIn("10 people", files["README.md"])
+    def test_example_only_when_no_account_qualifies_and_never_in_the_analysis(self):
+        ineligible = cohort(W1, 1, {SOL: 300000})
+        ineligible[W1, 0, ALL]["spans"][1]["end"] = 9  # 19 points over two days
+        for docs in ({}, ineligible):
+            data = summary(docs, 100)
+            files = artifacts(data)
+            self.assertFalse(data["weekly"])
+            self.assertFalse(data["comparisons"])
+            self.assertIn("No eligible community", files["README.md"])
             for k, content in files.items():
                 if k.endswith(".svg"):
-                    self.assertFalse(list(ET.fromstring(content).iter(SVG + "circle")))
-                    self.assertNotIn("Astra", content)
+                    fig = ET.fromstring(content)
+                    self.assertEqual(len(list(fig.iter(SVG + "circle"))), 3)
+                    labels = [el.text for el in fig.iter(SVG + "text")]
+                    for label in ("1.40M", "1.36M", "1.39M"):
+                        self.assertIn(label, labels)
+                    self.assertIn("1.38M", content)
+                    self.assertIn("Preliminary example · 1 account", content)
+                    self.assertNotIn("Week starting", content)
+                    self.assertNotIn("Sol", content)
         with self.assertRaisesRegex(ValueError, "Private"):
             artifacts(summary({}, private=True))
+
+    def test_real_rates_replace_the_example_before_intervals_or_signals_are_available(self):
+        for count in (1, 9, 10):
+            docs = cohort(W1, count, {SOL: 20_000_000})
+            docs.update(cohort(W2, count, {SOL: 10_000_000}))
+            data = summary(docs, 200)
+            files = artifacts(data)
+            page = files["README.md"]
+            self.assertNotIn("Astra", page)
+            self.assertIn("1,000,000", page)
+            self.assertEqual("Signal" in page, count == 10)
+            for name, content in files.items():
+                if not name.endswith(".svg"):
+                    continue
+                fig = ET.fromstring(content)
+                dots = list(fig.iter(SVG + "circle"))
+                self.assertEqual(len(dots), 2)
+                self.assertEqual(interval_bars(fig), 2 if count == 10 else 0)
+                self.assertEqual("Preliminary" in content, count < 10)
+                self.assertIn(f"{count} account" + ("s" if count != 1 else ""), content)
+                self.assertNotIn("1.38M", content)
+
+    def test_weekly_intervals_do_not_imply_enough_matches_for_a_change_test(self):
+        docs = cohort(W1, 10, {ASTRA: 20_000_000})
+        docs.update(cohort(W2, 10, {ASTRA: 10_000_000}))
+        docs[W2, 10, ALL] = docs.pop((W2, 0, ALL))  # Nine accounts returned.
+        files = artifacts(summary(docs, 200))
+        self.assertEqual(interval_bars(ET.fromstring(files["community-light.svg"])), 2)
+        self.assertNotIn("Median change", files["README.md"])
+        self.assertNotIn("Signal", files["README.md"])
+
+    def test_preliminary_counts_belong_to_dots_and_only_warn_on_the_affected_chart(self):
+        docs = cohort(W1, 10, {SOL: 20_000_000}, plan="plus")
+        for date, n in ((W2, 1), (W3, 9), (W4, 10)):
+            docs.update(cohort(date, n, {ASTRA: 10_000_000}))
+        files = artifacts(summary(docs, 200))
+        title = "Preliminary results · 1–9 accounts per hollow dot"
+        self.assertIn(title, files["README.md"])
+        self.assertNotIn("Preliminary", files["community-plus-weekly-light.svg"])
+        fig = ET.fromstring(files["community-light.svg"])
+        labels = [el.text for el in fig.iter(SVG + "text")]
+        self.assertIn(title, labels)
+        index = labels.index("Accounts") + 1
+        self.assertEqual(labels[index : index + 3], ["1", "9", "10"])
+        background = fig.find(SVG + "rect").get("fill")
+        hollow = [dot.get("fill") == background for dot in fig.iter(SVG + "circle")]
+        self.assertEqual(hollow, [True, True, False])
 
     def test_each_headline_dates_its_latest_qualifying_mean_and_median(self):
         docs = cohort(W1, 10, {ASTRA: 20_000_000, SOL: 40_000_000})
@@ -88,8 +155,12 @@ class Charts(TestCase):
             self.assertIn("Median 2M", astra)
             self.assertIn("1 Dec 2025", astra)
             self.assertIn("8 Dec 2025", labels[labels.index("Sol 6.2") :])
-            self.assertNotIn("99.9M", labels)
-            self.assertEqual(len(list(fig.iter(SVG + "circle"))), 3)
+            # The latest one-account week is plotted without replacing the dated headline.
+            self.assertIn("Preliminary", content)
+            self.assertIn("1 account", content)
+            self.assertEqual(len(list(fig.iter(SVG + "circle"))), 4)
+            self.assertIn("99,900,000", page)
+            self.assertEqual(interval_bars(fig), 3)
 
     def test_gallery_reports_a_two_week_change_without_a_prior_weekly_signal(self):
         docs = {}
@@ -139,7 +210,7 @@ class Charts(TestCase):
         self.assertIn("| 9 | — |", files["README.md"])
         other = files["community-prolite-weekly-light.svg"]
         self.assertIn("1 Dec 2025", other)
-        self.assertIn("11 people", other)
+        self.assertIn("11 accounts", other)
         self.assertNotIn("Sol", other)
 
     def test_public_generation_uses_only_clean_committed_cc0_history_and_checks_staleness(self):

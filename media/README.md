@@ -2,8 +2,26 @@
 
 # Community charts
 
-No week in the reporting period meets the coverage threshold.
+No eligible community rates yet. The graph shows a worked example from one account, separate from the public dataset.
 
-A chart needs at least 10 people using the same model, plan and limit in the same week. Each person needs at least 20 percentage points across two days.
+<picture>
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="community-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="community-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="community-dark.svg">
+  <img src="community-light.svg" alt="Preliminary example · 1 account. Values are listed below.">
+</picture>
+
+### GPT-6.3 Astra · Pro Lite weekly limit · 13–18 December 2026 GMT
+
+These are three reset periods over six days. The last period was incomplete.
+
+| Period | Points used | Weighted tokens per 1% |
+|---|---:|---:|
+| Before reset 1 | 65 | 1.40M |
+| Between resets | 91 | 1.36M |
+| After reset 2 | 30 | 1.39M |
+| **Overall** | **186** | **1.38M** |
+
+The overall rate uses total weighted tokens divided by total points. The [worked example](../README.md#methodology-v1) explains the rounding and limitations.
 
 [How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)

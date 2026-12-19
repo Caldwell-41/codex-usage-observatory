@@ -8,102 +8,51 @@
 
 </div>
 
-One prompt might ask Codex to fix a typo. Another might ask it to review an entire project. Counting prompts or hours doesn’t give us a consistent way to compare subscription usage from week to week.
+Counting prompts or hours can’t reliably tell us whether the same work uses more of a Codex limit over time. We pair logged tokens with increases in the usage meter to estimate **how many weighted tokens 1% covers** for each supported OpenAI model, plan and limit.
 
-This independent project pairs token counts in Codex logs with changes in the usage meter. We estimate **how many weighted tokens 1% covers on average** for each supported OpenAI model and plan. We measure weekly and five-hour limits separately.
+This is a first attempt. The method may have flaws, and we’ll improve it as we learn. Anyone can use the [MIT-licensed code](LICENSE) and public v3 measurements released under [CC0](DATA-LICENSE) to reproduce the community analysis and explore new questions as the sample grows.
 
 <picture>
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
   <source media="(max-width: 580px)" srcset="media/community-narrow-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="media/community-dark.svg">
-  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Each weekly average needs at least 10 qualifying contributors.">
+  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Results from fewer than ten accounts are preliminary. The linked table lists values and account counts.">
 </picture>
 
 <div align="center">
 
-[All charts and numbers](media/README.md) · [Contribute](#how-do-you-contribute) · [Run privately](#run-a-private-report) · [Methods](METHODS.md)
+[All charts and numbers](media/README.md) · [Contribute](#how-do-you-contribute) · [Run privately](#run-a-private-report) · [Methodology](#methodology-v1)
 
 </div>
-
-**Early result from one account.** From 13–18 December 2026, 1% of the Pro Lite weekly limit covered an average of **1.38 million weighted GPT-6.3 Astra tokens**. The sample is too small to predict what you’ll get. The community graph needs at least ten qualifying accounts.
-
-<details>
-<summary><strong>Where did 1.38 million come from?</strong></summary>
-
-Over six days, 24,855 Astra calls used about 256 million weighted tokens. The weekly meter went up by 186 percentage points in total because it reset twice. **256 million ÷ 186 ≈ 1.38 million weighted tokens per 1%.**
-
-| Pro Lite weekly limit | Points used | Weighted tokens per 1% |
-|---|---:|---:|
-| Before the first reset | 65 | 1.40 million |
-| Between resets | 91 | 1.36 million |
-| After the second reset | 30 | 1.39 million |
-
-We saw no clear change after either reset. The last period was still in progress. The [approximate 95% confidence interval](METHODS.md#uncertainty-and-checks) for the overall rate was **1.32–1.43 million**. It reflects variation within one account. We need more accounts to estimate how much results vary between people.
-
-The raw count was **18.59 million tokens per 1%**. Of those tokens, 98.4% were cached input, which gets a much lower weight. We excluded periods when Sol activity could have moved the same meter. This example is separate from the community graph.
-
-</details>
 
 <a name="compare-models-and-weeks"></a>
 
 ## How do I read the graph?
 
-**Find the row for your model.** Dates run from left to right. Each dot shows the average number of weighted tokens people got for 1% of their limit that week.
-
-If the line goes **up**, the same 1% covered more tokens. If it goes **down**, it covered fewer.
+Read the dots from left to right. **Up** means more weighted tokens for the same 1% of your limit. **Down** means fewer. **1.4M** means 1.4 million tokens. **One point** is 1% of the limit.
 
 <details>
-<summary><strong>What’s the difference between a point and a dot?</strong></summary>
+<summary><strong>What do the dots and lines mean?</strong></summary>
 
-A **point** measures how much of your limit you used. Going from 34% used to 37% used takes **3 percentage points**. If that work took 4.2 million weighted tokens, divide by 3 to get **1.4 million per 1%**.
-
-A **dot** averages those rates across the accounts that qualified that week. Each account counts once, however much it used.
-
-Codex records the percentage used as a whole number called `used_percent`. The same request can move both the weekly and five-hour meters, so we never add them together.
+- **Before any account qualifies**, the graph shows a one-account example. Two resets split six days into three periods. Each dot shows one period. The dashed line shows the overall rate.
+- **In community results**, each dot shows a weekly average. The number below it counts the accounts. A hollow dot means fewer than ten. A gap means no eligible data.
+- **The dashed line** across weekly dots shows their average. **Vertical bars**, when present, show an approximate 95% interval. Longer bars mean more uncertainty.
 
 </details>
 
 <details>
-<summary><strong>What’s a weighted token?</strong></summary>
+<summary><strong>Why count weighted tokens?</strong></summary>
 
-A token is a small piece of text or code. Codex can reuse text it’s seen before. That’s called **cached input**. We give it less weight because the published credit rates charge less for it.
-
-For GPT-6.3 Astra, **20 cached input tokens count as one fresh input token**. One output token counts as five fresh input tokens. These [weights](METHODS.md#what-1-means) are estimates. OpenAI’s exact subscription formula is unknown.
-
-</details>
-
-<details>
-<summary><strong>What do the numbers, dashed line and bars mean?</strong></summary>
-
-- **1.4M** means 1.4 million weighted tokens per 1% of the limit.
-- **The dashed line** averages the weekly dots shown in that row.
-- **The vertical bar** shows an approximate 95% confidence interval. Longer bars mean the estimate is less precise. With small or uneven samples, the bars can be too short.
-- **The big number** is the average for the latest week with enough data. The date tells you which week. The median is the middle value when you sort the accounts by their rates.
-
-</details>
-
-<details>
-<summary><strong>Why are some weeks missing?</strong></summary>
-
-A gap means too few accounts qualified that week. Each dot needs at least ten accounts on the same model, plan and limit. For each account, we need to trace at least 20 points to that model alone, with the meter rising on at least two days that week.
-
-Codex reports whole percentages. A one-point difference is 20% of a five-point total, but only 5% of a 20-point total. That’s why we leave very small samples out of the graph.
+A token is a small piece of text or code. Codex can reuse text it has already read. That costs fewer credits than reading new text. Giving each type of token a different weight makes it easier to compare weeks when the amount of reuse changes.
 
 </details>
 
 <details>
 <summary><strong>Does a lower dot mean my subscription changed?</strong></summary>
 
-It might just mean different people contributed that week. We [compare the same accounts](METHODS.md#when-to-call-a-change-meaningful) over one and two weeks to see whether they also got fewer tokens. A signal needs at least ten matched accounts, a median change of at least 10% and two statistical checks. Even then, the graph can’t tell us what caused the change.
+Different people may have contributed that week. We [compare the same accounts](METHODS.md#when-to-call-a-change-meaningful) over one and two weeks to check whether they also got fewer tokens. Even a clear change can’t tell us what caused it.
 
-</details>
-
-<details>
-<summary><strong>How do I compare two models?</strong></summary>
-
-Each row has its own scale. Compare the printed numbers for the same week, plan and limit. A higher dot in a different row can be misleading.
-
-The lower graph uses accounts that ran both models that week. We estimate what the tokens covered by 1% would cost at [fixed API prices](METHODS.md#how-we-compare-api-value). Zero means equal value. If 1% covered `$1.00` of work on the reference model and `$1.10` on the other, that’s **+10%**. The graph shows the median difference across those accounts.
+Compare numbers within one model, plan and limit. Each model has its own scale. When enough people use two models, a separate graph compares the [API value](METHODS.md#how-we-compare-api-value) of the work that 1% covered.
 
 </details>
 
@@ -118,14 +67,14 @@ Give this prompt to a coding agent that can read your local Codex logs.
 
 ### Privacy at a glance
 
-**Contributions are public and linked to your GitHub account.** The file includes dates, models, plan, speed, token totals, meter readings and resets. It leaves out prompts, replies, code, file paths and exact times. People can link your weeks together and infer work patterns.
+**Contributions are public and linked to your GitHub account.** Your account could be the only one behind a dot. The file includes dates, models, plan, speed, token totals, meter readings and resets. It leaves out prompts, replies, code, file paths and exact times. People can link your weeks together and infer work patterns.
 
 Your file can become public on GitHub before the pull request opens. Copies can survive deletion. Share only data you can release under [CC0](DATA-LICENSE), which lets anyone reuse it. A hosted agent may retain commands and output.
 
 <details>
 <summary><strong>Exactly what stays private and what becomes public</strong></summary>
 
-There’s no collection server, telemetry or background uploader. The ten-account minimum only affects what appears on the graph. Every uploaded contribution is public, even if it never appears on the graph.
+There’s no collection server, telemetry or background uploader. Every uploaded contribution is public, even if it never qualifies for the graph.
 
 | Step | What happens |
 |---|---|
@@ -177,6 +126,55 @@ python3 observatory.py submit "PATH_TO_CANDIDATE" --account YOUR_LOGIN --sha256 
 You can safely repeat `prepare` after adding a device. Identical data reuses the same candidate. Changed data gets a separate filename. Preview the newly printed path before sharing.
 
 A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private report is still available. Retry with a single model and matching exports from the other devices, or keep the week private. Never split a week into multiple PRs.
+
+</details>
+
+<a name="methodology-v1"></a>
+
+<details>
+<summary><strong>Methodology v1</strong></summary>
+
+This is the first public overview. The [technical guide](METHODS.md) describes the analysis (`community-v2`) and the measurement format (schema v3).
+
+### What counts as 1%?
+
+When Codex goes from **34% used to 37% used**, that’s **3 percentage points**. We add up the increases on either side of each reset. The same work can move both the weekly and five-hour meters, so we calculate each limit separately.
+
+### How do we calculate the rate?
+
+We divide each model’s [published Standard credit rates](METHODS.md#what-1-means) by its rate for new input. On GPT-6.3 Astra, 20 cached input tokens count as much as one new input token. One output token counts as much as five.
+
+**Astra 6.3 weighted tokens = uncached input × 1 + cached input × 0.05 + output × 5.**
+
+Cached input means cache reads. We subtract it from total input to get uncached input. Output already includes reasoning. We exclude calls with nonzero cache writes.
+
+Divide the model’s eligible weighted tokens by the percentage points we can trace to that model alone. In the **one-account Pro Lite example**, the weekly meter reset twice in six days (13–18 December 2026 GMT). The three periods used 65, 91 and 30 points. The last was still in progress.
+
+**About 256 million ÷ 186 ≈ 1.38 million weighted Astra tokens per 1%.** We divide the totals before rounding. Periods that used more points carry more weight. This example stays separate from community data.
+
+### Which results can we show?
+
+An account qualifies for a model, plan and limit if we can trace at least **20 points** to that model alone, with the meter rising on at least **two days** in a completed Monday–Sunday GMT week. Each account counts equally in that week’s average.
+
+We plot a week as soon as **one account qualifies**. Community intervals require **at least ten accounts**. We [flag a change](METHODS.md#when-to-call-a-change-meaningful) only with at least **ten matched accounts**, a median change of at least 10% in either direction, an interval that excludes zero and a statistical test that passes after adjusting for multiple comparisons.
+
+### Where do the intervals come from?
+
+We recalculate the result **20,000 times**. For a personal report, we randomly pick groups of six nearby readings so that bursts of work stay together. For community results, we pick whole accounts and keep each account’s paired measurements together. The same group or account can be picked more than once.
+
+The middle 95% of those results gives an approximate interval. It shows how much the estimate varies with the sample. It can be too narrow when samples are small or uneven. It can’t correct missing work or incorrect weights.
+
+### Assumptions
+
+**For the same model and speed, we assume that `$1` worth of cached input, `$1` worth of uncached input and `$1` worth of output use the same share of your subscription.** OpenAI’s actual subscription formula may weight them differently.
+
+The dollar amounts are shorthand for the relative weights. The published credit ratios match the short-request API price ratios we use within each model. A dollar of API usage may cover a different share of a limit on another model.
+
+- **Long inputs.** We assume no extra subscription charge for long inputs. The separate [API-value comparison](METHODS.md#how-we-compare-api-value) uses fixed API prices, including long-request rates where applicable.
+- **Coverage.** We assume the logs cover one account across all its devices. Work elsewhere can move the same meter.
+- **Timing.** We match calls to nearby meter increases. Codex reports only whole percentages. Rounding and delays can put usage in the wrong period. We exclude mixed-model periods from model rates.
+- **Speed and reviews.** We provisionally treat missing speed as Standard and ask contributors to confirm it. We exclude known nonstandard speeds such as Fast and assume automated approval reviews use no allowance.
+- **Who contributes.** Volunteers may use Codex differently from other users. A small sample is especially sensitive to one unusual account.
 
 </details>
 
@@ -271,7 +269,7 @@ Use `community --stdout` to print without saving, or `community --json` for aggr
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-To rebuild the README charts from committed v3 submissions, run `python3 observatory.py charts`. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
+Run `python3 observatory.py charts` to rebuild the README charts. The generator uses committed v3 submissions and shows the worked example until a public rate qualifies. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
 
 </details>
 

@@ -12,7 +12,19 @@ from .models import MODELS
 from .stats import group
 
 WEEKS = 9
-ROW_HEIGHT = 168
+ROW_HEIGHT = 188
+# Rounded figures from the README's worked example, separate from account-week data.
+EXAMPLE_PERIODS = (
+    ("Before reset 1", 65, 1.40),
+    ("Between resets", 91, 1.36),
+    ("After reset 2", 30, 1.39),
+)
+EXAMPLE_OVERALL = 1.38  # Millions per point across all 186 points, not a mean of the labels.
+EXAMPLE_TITLE = "Preliminary example · 1 account"
+CAUTION = (
+    "This sample is too small to represent all Codex users. "
+    "More data could change the results substantially."
+)
 MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 PLANS = {
     "prolite": "Pro Lite",
@@ -39,6 +51,22 @@ def model_name(model):
 def scope_name(plan, meter):
     limit = "weekly" if meter == "weekly" else "five-hour"
     return f"{PLANS.get(plan, plan)} · {limit} limit"
+
+
+def accounts(n):
+    return f"{n} account" + ("" if n == 1 else "s")
+
+
+def preliminary_label(rows):
+    """A person's weekly rates can appear in several dots. Never add the dot counts."""
+    small = [r["n"] for r in rows if r["n"] < MIN_PAIRS]
+    if not small:
+        return ""
+    lo, hi = min(small), max(small)
+    size = accounts(lo) if lo == hi else f"{lo}–{hi} accounts"
+    if len(rows) > 1:
+        size += " per hollow dot" if len(small) != len(rows) else " per dot"
+    return f"Preliminary results · {size}"
 
 
 def stamp(day, year=False):
@@ -84,6 +112,7 @@ class Figure:
         )
         palette = DARK if dark else LIGHT
         self.colors = {m: palette[i % len(palette)] for i, m in enumerate(MODELS)}
+        self.amber = "#ffc66d" if dark else "#914300"
         self.parts = []
 
     def text(self, x, y, text, size=15, color=None, weight=400, anchor="start"):
@@ -109,11 +138,21 @@ class Figure:
             f'stroke="{color or self.grid}" stroke-width="{width}" opacity="{opacity}"{dash}/>'
         )
 
-    def dot(self, x, y, color, radius=5):
+    def dot(self, x, y, color, radius=5, *, hollow=False):
+        fill, stroke = (self.bg, color) if hollow else (color, self.bg)
         self.parts.append(
-            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{radius}" fill="{color}" '
-            f'stroke="{self.bg}" stroke-width="1.5"/>'
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{radius}" fill="{fill}" '
+            f'stroke="{stroke}" stroke-width="{2.5 if hollow else 1.5}"/>'
         )
+
+    def warning(self, title):
+        if not title:
+            return 0
+        self.text(20, 30, title, 20, self.amber, 680)
+        bottom = self.caption(54, CAUTION) + 16
+        self.line(6, 12, 6, bottom - 10, self.amber, 4)
+        self.line(20, bottom, self.width - 20, bottom)
+        return bottom
 
     def finish(self, height, title, description):
         return "\n".join(
@@ -133,27 +172,57 @@ class Figure:
         )
 
 
-def waiting(dark, narrow=False):
+def example(dark, narrow=False):
+    """The three disclosed reset periods have no calendar-week or community interpretation."""
     fig = Figure(dark, narrow)
-    title = "Waiting for the first qualifying week"
-    detail = f"A weekly average needs {MIN_PAIRS} people using the same model, plan and limit in one GMT week."
-    fig.text(20, 34, title, 24, fig.ink, 650)
-    y = fig.caption(62, detail)
-    y = fig.caption(
-        y + 23, "Each person needs 20 percentage points of usage across at least two days."
+    top = fig.warning(EXAMPLE_TITLE)
+    color = fig.colors["gpt-6.3-astra"]
+    label = "Astra 6.3" if narrow else "GPT-6.3 Astra"
+    fig.text(20, top + 31, f"{label} · Pro Lite weekly limit", 17 if narrow else 19, color, 680)
+    fig.text(fig.width - 20, top + 31, "13–18 Dec 2026 GMT", 16, anchor="end")
+    fig.text(20, top + 70, f"{EXAMPLE_OVERALL:.2f}M weighted tokens per 1%", 28, fig.ink, 700)
+    fig.text(20, top + 97, "Six days, two resets. The dashed line shows the overall rate.", 16)
+
+    # Keep the small movements around the overall rate in proportion.
+    def y(value):
+        return top + 200 - (value - EXAMPLE_OVERALL) * 950
+
+    left, right = (72, 418) if narrow else (95, 856)
+    for level in (1.46, EXAMPLE_OVERALL, 1.30):
+        overall = level == EXAMPLE_OVERALL
+        fig.text(left - 10, y(level) + 5, f"{level:.2f}M", 15, anchor="end")
+        fig.line(left, y(level), right, y(level), fig.muted if overall else fig.grid, 1.5, overall)
+
+    previous = None
+    for i, (label, points, value) in enumerate(EXAMPLE_PERIODS):
+        x = left + (right - left) * (i + 0.5) / len(EXAMPLE_PERIODS)
+        if previous:
+            fig.line(*previous, x, y(value), color, 3)
+        previous = x, y(value)
+        fig.dot(x, y(value), color, 6)
+        fig.text(x, y(value) + (28 if value < EXAMPLE_OVERALL else -15), f"{value:.2f}M", 19, color, 680, "middle")
+        fig.text(x, top + 305, label, 16, fig.ink, 600, "middle")
+        fig.text(x, top + 327, f"{points} points", 15, anchor="middle")
+    last = fig.caption(top + 361, "The last period was incomplete. This example is separate from community data.")
+    detail = ", ".join(f"{label} {rate:.2f}M" for label, _, rate in EXAMPLE_PERIODS)
+    return fig.finish(
+        last + 19,
+        EXAMPLE_TITLE,
+        f"{CAUTION} GPT-6.3 Astra on Pro Lite, 13–18 Dec 2026. "
+        f"{EXAMPLE_OVERALL:.2f}M weighted tokens per 1% of the weekly limit. {detail}.",
     )
-    return fig.finish(y + 22, title, detail)
 
 
 def _trend(fig, top, model, dates, records):
-    """Plot only observed weeks with enough people. A missing week breaks the line."""
+    """Plot every eligible week and break the line at missing weeks."""
     by_date = {date.fromisoformat(r["week"]): r for r in records}
-    latest = max(by_date)
+    # Prefer the most recent interval-bearing headline, but plot every eligible week.
+    latest = max((d for d, r in by_date.items() if r["n"] >= MIN_PAIRS), default=max(by_date))
     current = by_date[latest]
     color = fig.colors[model]
     average = fmean(r["mean"] for r in records)
-    low = min(r["mean_ci"][0] for r in records)
-    high = max(r["mean_ci"][1] for r in records)
+    levels = [n for r in records for n in (r["mean"], *r.get("mean_ci", ()))]
+    low, high = min(levels), max(levels)
     # Leave headroom for the interval and avoid magnifying a nearly flat series.
     scale = tick_size(max((high - low) / 3, average * 0.045))
     bottom = max(0, floor(low / scale - 0.12))
@@ -162,16 +231,16 @@ def _trend(fig, top, model, dates, records):
     end = ceiling * scale
 
     def y(v):
-        return top + ROW_HEIGHT - 20 - (v - start) / (end - start) * (ROW_HEIGHT - 40)
+        return top + ROW_HEIGHT - 40 - (v - start) / (end - start) * (ROW_HEIGHT - 60)
 
     fig.line(20, top, fig.width - 20, top)
-    fig.text(20, top + 22, model_name(model), 19, color, 680)
-    fig.text(20, top + 48, tokens(current["mean"]), 26, fig.ink, 690)
-    fig.text(20, top + 67, f"Median {tokens(current['median'])}", 14)
+    fig.text(20, top + 20, model_name(model), 18, color, 680)
+    fig.text(20, top + 50, tokens(current["mean"]), 26, fig.ink, 690)
+    fig.text(20, top + 68, f"Median {tokens(current['median'])}", 14)
     fig.text(20, top + 85, stamp(latest, True), 14)
-    fig.text(20, top + 103, f"{current['n']} people", 14)
+    fig.text(20, top + 103, accounts(current["n"]), 14)
     # Keep the headline token rate and API value on exactly the same cohort.
-    if current["priced"] == current["n"]:
+    if current["priced"] == current["n"] >= MIN_PAIRS:
         fig.text(20, top + 120, f"API {dollars(current['api_mean'])}", 14)
     if len(records) > 1:
         fig.text(20, top + 139, f"{len(records)}-week mean", 14)
@@ -183,7 +252,9 @@ def _trend(fig, top, model, dates, records):
     if len(records) > 1:
         fig.line(fig.left, y(average), fig.right, y(average), fig.muted, 1.5, True)
 
+    fig.text(fig.left - 20, top + ROW_HEIGHT - 9, "Accounts", 14, anchor="end")
     previous = None
+    dots = []
     for i, day in enumerate(dates):
         row = by_date.get(day)
         if row is None:
@@ -191,25 +262,23 @@ def _trend(fig, top, model, dates, records):
             continue
         x = fig.x(i, len(dates))
         pos = y(row["mean"])
-        lo, hi = row["mean_ci"]
-        fig.line(x, y(lo), x, y(hi), color, 5, opacity=0.38)
+        if "mean_ci" in row:
+            lo, hi = row["mean_ci"]
+            fig.line(x, y(lo), x, y(hi), color, 5, opacity=0.38)
         if previous:
             fig.line(*previous, x, pos, color, 2.6)
-        fig.dot(x, pos, color, 6 if day == latest else 4.5)
+        fig.text(x, top + ROW_HEIGHT - 9, row["n"], 14, anchor="middle")
+        dots.append((x, pos, day == latest, row["n"] < MIN_PAIRS))
         previous = x, pos
+    # Draw markers last so the line doesn't fill in the hollow markers.
+    for x, pos, headline, small in dots:
+        fig.dot(x, pos, color, 6 if headline else 4.5, hollow=small)
 
 
 def _pairs(fig, top, pairs, week):
-    fig.line(20, top, fig.width - 20, top)
     if not pairs:
-        fig.text(20, top + 34, "API value per 1%", 21, fig.ink, 650)
-        return (
-            fig.caption(
-                top + 61,
-                f"No two models had {MIN_PAIRS} people with API estimates for both in the week of {stamp(week)}.",
-            )
-            + 22
-        )
+        return top
+    fig.line(20, top, fig.width - 20, top)
     # The full report covers all pairs. Feature one reference to keep the graphic legible.
     ref = pairs[0]["reference"]
     rows = [p for p in pairs if p["reference"] == ref]
@@ -262,15 +331,19 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
     dates = [first + i * DAYS for i in range((last - first).days // 7 + 1)]
     by_model = group(rows, lambda r: r["model"])
     title = scope_name(plan, meter)
-    fig.text(20, 30, title, 17, fig.ink, 650)
+    warning = preliminary_label(rows)
+    offset = fig.warning(warning)
+    fig.text(20, offset + 30, title, 17, fig.ink, 650)
     fig.text(
-        fig.width - 20, 30, f"Through {stamp(last + timedelta(days=6), True)} GMT", 16, anchor="end"
+        fig.width - 20, offset + 30, f"Through {stamp(last + timedelta(days=6), True)} GMT", 16, anchor="end"
     )
-    fig.text(20, 72, "Average weighted tokens per 1%", 29, fig.ink, 690)
-    explanation = "Each row has its own scale and latest qualifying date."
+    fig.text(20, offset + 72, "Average weighted tokens per 1%", 29, fig.ink, 690)
+    explanation = "Each row has its own scale." if len(by_model) > 1 else "Weeks start on Monday."
+    if warning and any(r["n"] >= MIN_PAIRS for r in rows):
+        explanation += f" The figure on the left uses the latest week with {MIN_PAIRS}+ accounts if available."
     if any(len(items) > 1 for items in by_model.values()):
         explanation += " Dashed lines show the mean across weeks."
-    top = fig.caption(101, explanation) + 21
+    top = fig.caption(offset + 101, explanation) + 21
     for model in MODELS:
         if model in by_model:
             _trend(fig, top, model, dates, by_model[model])
@@ -281,12 +354,14 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
         labels = {0, (len(dates) - 1) // 2, len(dates) - 1}
     for i in sorted(labels):
         fig.text(fig.x(i, len(dates)), top + 17, stamp(dates[i]), 14, anchor="middle")
-    note = (
-        "Each dot is a weekly mean. Each person counts once. Bars show approximate 95% intervals."
-    )
+    note = "Each dot is a weekly mean. Each account counts once per dot."
+    if warning:
+        note += f" Hollow dots have fewer than {MIN_PAIRS} accounts."
+    if any("mean_ci" in r for r in rows):
+        note += " Bars show approximate 95% intervals."
     if any(len(items) < len(dates) for items in by_model.values()):
-        note += f" Gaps mean fewer than {MIN_PAIRS} people."
-    if any(r["n"] == r["priced"] for r in rows):
+        note += " Gaps mean no eligible data."
+    if any(r["n"] == r["priced"] >= MIN_PAIRS for r in rows):
         note += " API values use the same fixed Standard prices."
     y = fig.caption(top + 51, note)
     height = _pairs(fig, y + 23, pairs, last)
@@ -294,4 +369,6 @@ def render(plan, meter, rows, pairs, last, dark=False, narrow=False):
         f"Mean weighted tokens per 1% from {stamp(first, True)} to {stamp(last, True)}, GMT. "
         "See the accompanying table for model values and account counts."
     )
+    if warning:
+        description = f"{warning}. {CAUTION} {description}"
     return fig.finish(height, title, description)

@@ -111,7 +111,9 @@ def parser():
     )
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
-    cmd = commands.add_parser("charts", help="Build public SVGs from committed v3 submissions")
+    cmd = commands.add_parser(
+        "charts", help="Build charts from eligible public v3 submissions or the worked example"
+    )
     cmd.add_argument("--check", action="store_true", help="Check the gallery without writing files")
     cmd = commands.add_parser(
         "community", help="Compare accepted measurements by plan and calendar week"
