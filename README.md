@@ -2,27 +2,134 @@
 
 # Community charts
 
-No eligible community rates yet. The graph shows a worked example from one account, separate from the public dataset.
+Submissions through 18 Dec 2026 GMT. Method `community-v3`.
+
+Each dot averages weighted tokens per 1% across eligible accounts over seven days. We show up to 9 daily updates. Consecutive dots share six days. Each account must have at least 20 points on that model, plan and limit across at least two days. A dashed line averages the dots shown. Missing data breaks the line.
+
+Rates from fewer than 10 accounts are preliminary and shown as hollow dots. The dated headline uses the latest week with at least 10 accounts if available, otherwise the latest eligible week. Intervals need 10 accounts and [change tests](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/METHODS.md#when-to-call-a-change-meaningful) need 10 matched accounts. Approximate 95% intervals can be too narrow for small or uneven samples.
+
+API values use the [fixed Standard prices from 2026-12-19](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/METHODS.md#how-we-compare-api-value). The headline shows dollars only when the entire weekly sample can be priced. The tables show how many people could be priced, plus every qualifying model pair. API estimates need 10 priced accounts or matched pairs. A dash means coverage fell short.
+
+## Pro Lite · weekly limit
+
+**Preliminary results · 1 account per dot.** This sample is too small to represent all Codex users. More data could change the results substantially.
 
 <picture>
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="community-narrow-dark.svg">
   <source media="(max-width: 580px)" srcset="community-narrow-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="community-dark.svg">
-  <img src="community-light.svg" alt="Preliminary example · 1 account. Values are listed below.">
+  <img src="community-light.svg" alt="Pro Lite · weekly limit. Values are listed below.">
 </picture>
 
-### GPT-6.3 Astra · Pro Lite weekly limit · 13–18 December 2026 GMT
+<details>
+<summary>Seven-day estimates and account counts</summary>
 
-The weekly limit reset partway through 14 and 18 December. The last period was incomplete.
+| Starting GMT | Model | Accounts | Mean weighted tokens per 1% | Median weighted tokens per 1% | Priced | Mean API value per 1% |
+|---|---|---:|---:|---:|---:|---:|
+| 2026-12-12 | Astra 6.3 | 1 | 1,375,192 | 1,375,192 | 1 | — |
+| 2026-12-11 | Astra 6.3 | 1 | 1,379,269 | 1,379,269 | 1 | — |
+| 2026-12-10 | Astra 6.3 | 1 | 1,382,335 | 1,382,335 | 1 | — |
+| 2026-12-09 | Astra 6.3 | 1 | 1,378,667 | 1,378,667 | 1 | — |
+| 2026-12-08 | Astra 6.3 | 1 | 1,399,976 | 1,399,976 | 1 | — |
 
-| Dates (GMT) | Points used | Weighted tokens per 1% |
-|---|---:|---:|
-| 13–14 Dec | 65 | 1.40M |
-| 14–18 Dec | 91 | 1.36M |
-| 18 Dec | 30 | 1.39M |
-| **Overall** | **186** | **1.38M** |
+</details>
 
-The mean is total weighted tokens divided by total points. The [worked example](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/README.md#methodology-v1) explains the rounding and limitations.
+## Plus · weekly limit
+
+**Preliminary results · 1 account per dot.** This sample is too small to represent all Codex users. More data could change the results substantially.
+
+<picture>
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="community-plus-weekly-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="community-plus-weekly-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="community-plus-weekly-dark.svg">
+  <img src="community-plus-weekly-light.svg" alt="Plus · weekly limit. Values are listed below.">
+</picture>
+
+<details>
+<summary>Seven-day estimates and account counts</summary>
+
+| Starting GMT | Model | Accounts | Mean weighted tokens per 1% | Median weighted tokens per 1% | Priced | Mean API value per 1% |
+|---|---|---:|---:|---:|---:|---:|
+| 2026-12-07 | Sol 6.2 | 1 | 284,484 | 284,484 | 1 | — |
+| 2026-12-06 | Sol 6.2 | 1 | 268,365 | 268,365 | 1 | — |
+| 2026-12-05 | Sol 6.2 | 1 | 273,618 | 273,618 | 1 | — |
+| 2026-12-04 | Sol 6.2 | 1 | 274,962 | 274,962 | 1 | — |
+| 2026-12-04 | Astra 6.2 | 1 | 49,522 | 49,522 | 1 | — |
+
+</details>
+
+## Plus · five-hour limit
+
+**Preliminary results · 1 account per dot.** This sample is too small to represent all Codex users. More data could change the results substantially.
+
+<picture>
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="community-plus-five_hour-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="community-plus-five_hour-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="community-plus-five_hour-dark.svg">
+  <img src="community-plus-five_hour-light.svg" alt="Plus · five-hour limit. Values are listed below.">
+</picture>
+
+<details>
+<summary>Seven-day estimates and account counts</summary>
+
+| Starting GMT | Model | Accounts | Mean weighted tokens per 1% | Median weighted tokens per 1% | Priced | Mean API value per 1% |
+|---|---|---:|---:|---:|---:|---:|
+| 2026-12-09 | Sol 6.2 | 1 | 46,168 | 46,168 | 1 | — |
+| 2026-12-08 | Sol 6.2 | 1 | 47,037 | 47,037 | 1 | — |
+| 2026-12-07 | Sol 6.2 | 1 | 46,637 | 46,637 | 1 | — |
+| 2026-12-06 | Sol 6.2 | 1 | 47,101 | 47,101 | 1 | — |
+| 2026-12-05 | Sol 6.2 | 1 | 47,634 | 47,634 | 1 | — |
+| 2026-12-04 | Sol 6.2 | 1 | 47,721 | 47,721 | 1 | — |
+| 2026-12-04 | Astra 6.2 | 1 | 8,130 | 8,130 | 1 | — |
+
+</details>
+
+<details>
+<summary>Daily history and seven-day averages</summary>
+
+The daily figure includes accounts in the seven-day average that used points on that model that day. Small daily samples can fluctuate sharply. Change tests compare separate seven-day periods.
+
+| Ending GMT | Model | Plan | Limit | Daily accounts | Daily weighted tokens per 1% | Accounts | 7-day weighted tokens per 1% |
+|---|---|---|---|---:|---:|---:|---:|
+| 2026-12-18 | Astra 6.3 | prolite | weekly | 1 | 1,362,518 | 1 | 1,375,192 |
+| 2026-12-17 | Astra 6.3 | prolite | weekly | 1 | 1,369,439 | 1 | 1,379,269 |
+| 2026-12-16 | Astra 6.3 | prolite | weekly | 1 | 1,411,980 | 1 | 1,382,335 |
+| 2026-12-15 | Sol 6.2 | plus | five_hour | 0 | — | 1 | 46,168 |
+| 2026-12-15 | Astra 6.3 | prolite | weekly | 1 | 1,331,078 | 1 | 1,378,667 |
+| 2026-12-14 | Sol 6.2 | plus | five_hour | 0 | — | 1 | 47,037 |
+| 2026-12-14 | Astra 6.3 | prolite | weekly | 1 | 1,405,359 | 1 | 1,399,976 |
+| 2026-12-13 | Sol 6.2 | plus | five_hour | 0 | — | 1 | 46,637 |
+| 2026-12-13 | Sol 6.2 | plus | weekly | 0 | — | 1 | 284,484 |
+| 2026-12-12 | Sol 6.2 | plus | five_hour | 1 | 37,972 | 1 | 47,101 |
+| 2026-12-12 | Sol 6.2 | plus | weekly | 1 | 246,821 | 1 | 268,365 |
+| 2026-12-11 | Sol 6.2 | plus | five_hour | 1 | 43,435 | 1 | 47,634 |
+| 2026-12-11 | Sol 6.2 | plus | weekly | 1 | 217,175 | 1 | 273,618 |
+| 2026-12-10 | Astra 6.2 | plus | five_hour | 1 | 7,473 | 1 | 8,130 |
+| 2026-12-10 | Astra 6.2 | plus | weekly | 1 | 45,308 | 1 | 49,522 |
+| 2026-12-10 | Sol 6.2 | plus | five_hour | 0 | — | 1 | 47,721 |
+| 2026-12-10 | Sol 6.2 | plus | weekly | 0 | — | 1 | 274,962 |
+| 2026-12-09 | Astra 6.2 | plus | five_hour | 0 | — | 1 | 7,629 |
+| 2026-12-09 | Astra 6.2 | plus | weekly | 0 | — | 1 | 45,280 |
+| 2026-12-09 | Sol 6.2 | plus | five_hour | 1 | 48,621 | 1 | 47,721 |
+| 2026-12-09 | Sol 6.2 | plus | weekly | 1 | 297,804 | 1 | 274,962 |
+| 2026-12-08 | Astra 6.2 | plus | five_hour | 0 | — | 1 | 7,525 |
+| 2026-12-08 | Astra 6.2 | plus | weekly | 0 | — | 1 | 43,935 |
+| 2026-12-08 | Sol 6.2 | plus | five_hour | 1 | 49,193 | 1 | 47,492 |
+| 2026-12-08 | Sol 6.2 | plus | weekly | 1 | 332,054 | 1 | 269,587 |
+| 2026-12-07 | Astra 6.2 | plus | five_hour | 0 | — | 1 | 7,480 |
+| 2026-12-07 | Astra 6.2 | plus | weekly | 0 | — | 1 | 44,026 |
+| 2026-12-07 | Sol 6.2 | plus | five_hour | 1 | 45,294 | 1 | 47,215 |
+| 2026-12-07 | Sol 6.2 | plus | weekly | 1 | 253,645 | 1 | 261,258 |
+| 2026-12-06 | Astra 6.2 | plus | five_hour | 0 | — | 1 | 7,480 |
+| 2026-12-06 | Astra 6.2 | plus | weekly | 0 | — | 1 | 44,026 |
+| 2026-12-06 | Sol 6.2 | plus | five_hour | 1 | 47,561 | 1 | 47,605 |
+| 2026-12-06 | Sol 6.2 | plus | weekly | 1 | 254,349 | 1 | 262,781 |
+| 2026-12-05 | Astra 6.2 | plus | five_hour | 0 | — | 1 | 7,480 |
+| 2026-12-05 | Astra 6.2 | plus | weekly | 0 | — | 1 | 44,026 |
+| 2026-12-04 | Astra 6.2 | plus | five_hour | 1 | 8,503 | 1 | 7,517 |
+| 2026-12-04 | Astra 6.2 | plus | weekly | 1 | 51,930 | 1 | 44,113 |
+
+</details>
 
 [How to contribute](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/README.md#contribute-one-week) · [Methods and limitations](https://github.com/Caldwell-41/codex-usage-observatory/blob/main/METHODS.md)
 
