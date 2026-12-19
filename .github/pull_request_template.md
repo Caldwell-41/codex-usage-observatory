@@ -10,4 +10,4 @@
 
 ## Verification
 
-<!-- Include synthetic example, expected result, checks, gaps and charts --check for media. Omit private material. -->
+<!-- Include synthetic example, expected result, checks, gaps and charts --check for code or media. Omit private material. -->
