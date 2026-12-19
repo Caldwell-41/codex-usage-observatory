@@ -75,7 +75,7 @@ def report(docs):
         "# Community trends",
         "",
         "One vote per contributor within each model, plan and meter. Weeks start Monday GMT.",
-        f"{len(docs)} contributor-model weeks received. {thin} samples below the coverage threshold.",
+        f"{len({(w, p) for w, p, _ in docs})} contributor-weeks received. {thin} samples below the coverage threshold.",
         "",
         "| Week | Model | Plan | Meter | People | Median weighted per 1% | Matched | Paired change | 95% interval | Adjusted p | Result |",
         "|---|---|---|---|---:|---:|---:|---:|---:|---:|---|",

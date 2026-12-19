@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-from usage.collect import timestamp
+from usage.collect import Event, timestamp
 from usage.community import adjust, analyse, report
 from usage.data import (
     check_addition,
@@ -28,13 +28,35 @@ W1 = "2025-12-01"
 W2 = "2025-12-08"
 
 
-def sample(week=W1, amount=100000):
+def sample(week=W1, amount=100000, model=V1_MODEL):
     t = timestamp(week)
-    rows = [
-        Bucket("plus", "weekly", 42, t + day * 86400, 10 * day, 10 * day + 10, 2, amount, 0, 0)
-        for day in (0, 1)
-    ]
+    rows = []
+    for day in (0, 1):
+        row = Bucket("plus", "weekly", 42, t + day * 86400, 10 * day, 10 * day + 10)
+        row.record(
+            Event(row.time, "a" * 64, row.plan, "target", 2, amount, 0, 0, (), model, "standard")
+        )
+        rows.append(row)
     return packet(rows, date.fromisoformat(week))
+
+
+def legacy(version, model=V1_MODEL, amount=100000):
+    spans = [
+        dict(
+            day=d,
+            plan="plus",
+            meter="weekly",
+            window=1,
+            start=10 * d,
+            end=10 * d + 10,
+            calls=2,
+            uncached=amount,
+            cached=0,
+            output=0,
+        )
+        for d in (0, 1)
+    ]
+    return dict(schema=version, model=model, speed="standard", week=W1, spans=spans)
 
 
 class Submissions(TestCase):
@@ -69,7 +91,11 @@ class Submissions(TestCase):
         ]:
             with self.subTest(key=key), self.assertRaises(ValueError):
                 bad = deepcopy(doc)
-                bad["spans"][1][key] = value
+                row = bad["spans"][1]
+                if key in ("calls", "uncached", "output"):
+                    row["activity"][0][key] = value
+                else:
+                    row[key] = value
                 validate(encode(bad))
         for bad in [
             dict(doc, note="private"),
@@ -77,11 +103,12 @@ class Submissions(TestCase):
             dict(doc, week="2025-12-02"),
             dict(doc, week="2999-12-01"),
             dict(doc, speed="fast"),
+            dict(doc, license="other"),
         ]:
             with self.assertRaises(ValueError):
                 validate(encode(bad))
         with self.assertRaises(ValueError):
-            validate(encode(doc).replace(b'"schema": 2', b'"schema": 2, "schema": 2'))
+            validate(encode(doc).replace(b'"schema": 3', b'"schema": 3, "schema": 3'))
 
     def test_local_preview_does_not_make_requests(self):
         with (
@@ -94,7 +121,22 @@ class Submissions(TestCase):
             submit(file, {}, False, False)
             with self.assertRaises(ValueError):
                 submit(file, {}, True, False)
+            with self.assertRaisesRegex(ValueError, "accept-cc0"):
+                submit(file, {}, True, True, "tester")
+            with self.assertRaisesRegex(ValueError, "account"):
+                submit(file, {}, True, True, None, True)
             run.assert_not_called()
+
+    def test_account_mismatch_stops_before_any_write(self):
+        calls = []
+
+        def fake(path, data=None):
+            calls.append((path, data))
+            return {"login": "work", "id": 2}
+
+        with self.assertRaisesRegex(ValueError, "differs"):
+            publish(encode(sample()), {}, "personal", fake)
+        self.assertEqual(calls, [("user", None)])
 
     def test_publish_uses_one_file_on_a_fork_and_no_local_git_changes(self):
         calls = []
@@ -117,7 +159,7 @@ class Submissions(TestCase):
 
         raw = encode(sample())
         with redirect_stdout(StringIO()):
-            self.assertEqual(publish(raw, {}, fake), "https://example.org/pr")
+            self.assertEqual(publish(raw, {}, "tester", fake), "https://example.org/pr")
         uploads = [(p, d) for p, d in calls if d and "content" in d]
         self.assertEqual(len(uploads), 1)
         path, content = uploads[0]
@@ -127,6 +169,8 @@ class Submissions(TestCase):
         self.assertEqual(base64.b64decode(content["content"]), raw)
         self.assertEqual(calls[-1][1]["head"], "tester:" + content["branch"])
         self.assertEqual(calls[-1][1]["base"], "main")
+        self.assertIn("CC0 1.0", calls[-1][1]["body"])
+        self.assertEqual(content["author"]["email"], "44+tester@users.noreply.github.com")
 
     def test_actual_git_diff_gate_rejects_mixed_pr_and_unauthorised_paths(self):
         with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):

@@ -60,7 +60,7 @@ class CLIWorkflow(TestCase):
             )
             self.assertNotIn("PRIVATE", packet.read_text())
             self.assertNotIn("sensitive-session", packet.read_text())
-            self.assertEqual(json.loads(packet.read_text())["spans"][0]["calls"], 2)
+            self.assertEqual(json.loads(packet.read_text())["spans"][0]["activity"][0]["calls"], 2)
             self.assertIn("99 weighted", cli("validate", packet))
             self.assertIn("Preview only", cli("submit", packet))
             self.assertEqual(session.read_text(), original)

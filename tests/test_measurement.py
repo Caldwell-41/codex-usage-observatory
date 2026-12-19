@@ -98,7 +98,7 @@ class ReadLogs(TestCase):
             )
             events, issues = collect([root], [], T, T + 900)
             self.assertEqual(sum(e.kind == "target" for e in events), 0)
-            self.assertEqual(sum(e.kind == "other" for e in events), 2)
+            self.assertEqual(sum(e.kind == "excluded" for e in events), 2)
 
     def test_nonzero_writes_quarantined(self):
         with TemporaryDirectory() as root:

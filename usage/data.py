@@ -1,28 +1,34 @@
-"""Public data contract. No free text, precise timestamps or session identifiers."""
+"""Public weekly aggregates. Closed field sets, without IDs or precise times."""
 
 from __future__ import annotations
 
 import json
 import re
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
+from statistics import median
 
 from .collect import METERS, PLANS
-from .models import MODELS, V1_MODEL, model_of
-from .stats import group, sums
+from .models import ALL, MODELS, SHORT_LIMIT, SPEEDS, STANDARD, V1_MODEL, V2_MODELS
+from .stats import group
 
-MAX_BYTES = 128 * 1024
+MAX_BYTES = 1024 * 1024
 DAYS = timedelta(days=7)
 PATH = re.compile(
     r"submissions/(\d{4}-\d{2}-\d{2})/([a-f0-9]{24})(?:\.([a-z0-9.-]+))?\.json", re.ASCII
 )
-FIELDS = {"day", "plan", "meter", "window", "start", "end", "calls", "uncached", "cached", "output"}
+SPAN = {"day", "plan", "meter", "window", "start", "end"}
+COUNTS = {"calls", "uncached", "cached", "output"}
+ACTIVITY = COUNTS | {"writes", "model", "speed", "context"}
+LICENSE = "CC0-1.0"
 NOTICE = (
     "Public sharing links this activity to your GitHub account. The week, active days, "
-    "model, speed, plan, meter readings, reset sequence, calls and token counts will be public. "
-    "Your GitHub handle, numeric ID in the commit email and stable filename link your weeks. "
-    "A public fork or branch can expose the file even before the PR opens. "
-    "Public copies can persist even if a PR is closed. Review the exact JSON below."
+    "models, speed, context size bands, plan, meter readings, reset order, mixed periods, "
+    "calls and token totals will be public. Your handle, numeric ID in the commit email "
+    "and stable filename link your weeks and models. A public fork or branch exposes the "
+    "file even before a PR opens. Copies can persist after deletion. Publishing dedicates "
+    "these aggregates under CC0 1.0 for anyone to reuse. Review the exact JSON below."
 )
 
 
@@ -35,19 +41,19 @@ def latest_week():
 
 
 def participant(number):
-    # A stable public namespace, not an anonymity guarantee.
     if not str(number).isascii() or not str(number).isdigit() or int(number) <= 0:
         raise ValueError("Expected a numeric GitHub account ID")
     return sha256(f"codex-observatory-v1/{int(number)}".encode()).hexdigest()[:24]
 
 
-def public_path(week, number, model=V1_MODEL, schema=2):
-    suffix = "" if schema == 1 else "." + model
+def public_path(week, number, model=V1_MODEL, schema=3):
+    # One path for every new submission mode, even if two PRs race.
+    suffix = "." + model if schema == 2 else ""
     return f"submissions/{week}/{participant(number)}{suffix}.json"
 
 
 def path_for(doc, number):
-    return public_path(doc["week"], number, doc["model"], doc["schema"])
+    return public_path(doc["week"], number, doc.get("model"), doc["schema"])
 
 
 def encode(doc):
@@ -59,62 +65,144 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def status(row):
+    if not row.reason:
+        return "isolated"
+    if row.reason == "mixed models":
+        return "mixed"
+    if row.reason in {"mixed or missing meter", "nonstandard speed or cache writes"}:
+        return "excluded"
+    return None  # Unknown opening, unsupported activity/plan or unpaired increase.
+
+
 def packet(rows, week):
-    """Aggregate by day and counter span. Stop each span at a reset or exclusion."""
-    retained = [
-        b for b in rows if not b.reason and week.isoformat() <= b.day < (week + DAYS).isoformat()
-    ]
-    require(retained, "No eligible measurements for this week")
-    model = model_of(retained)
-    data = []
-    groups = group(retained, lambda b: (b.plan, b.meter))
-    for (plan, meter), series in sorted(groups.items()):
-        windows = {}
-        chunks = group(series, lambda b: (b.day, b.window, b.segment))
-        for (day, expiry, _), chunk in chunks.items():
-            total = sums(chunk)
-            if not total["calls"]:
-                continue
-            data.append(
+    """Merge adjacent observations, keeping shared meter movements in a single span."""
+    first, last = str(week), str(week + DAYS)
+    spans = []
+    windows = defaultdict(dict)
+    prev = None
+    for b in rows:
+        if not first <= b.day < last:
+            continue
+        label = status(b)
+        if not label:
+            prev = None
+            continue
+        if not b.calls:
+            continue
+        # Preserve changes in model mix or recorded tier. Input size alone never splits the meter.
+        composition = frozenset(
+            (m, speed, bool(counts["writes"])) for (m, speed, _), counts in b.activity.items()
+        )
+        key = (b.plan, b.meter, b.window, b.day, label, composition)
+        if prev != key or spans[-1]["end"] != b.start:
+            ids = windows[b.plan, b.meter]
+            spans.append(
                 dict(
-                    day=(date.fromisoformat(day) - week).days,
-                    plan=plan,
-                    meter=meter,
-                    window=windows.setdefault(expiry, len(windows) + 1),
-                    start=chunk[0].start,
-                    end=chunk[-1].end,
-                    **{k: total[k] for k in ("calls", "uncached", "cached", "output")},
+                    day=(date.fromisoformat(b.day) - week).days,
+                    plan=b.plan,
+                    meter=b.meter,
+                    window=ids.setdefault(b.window, len(ids) + 1),
+                    start=b.start,
+                    status=label,
+                    activity=defaultdict(Counter),
                 )
             )
-    return {
-        "schema": 2,
-        "model": model,
-        "speed": "standard",
-        "week": week.isoformat(),
-        "spans": data,
-    }
+        item = spans[-1]
+        item["end"] = b.end
+        for tag, counts in b.activity.items():
+            item["activity"][tag].update(counts)
+        prev = key
+
+    for item in spans:
+        item["activity"] = [
+            dict(model=m, speed=s, context=c, **counts)
+            for (m, s, c), counts in sorted(item["activity"].items())
+        ]
+    require(spans, "No selected measurements with usable meters for this week")
+    return {"schema": 3, "license": LICENSE, "week": first, "spans": spans}
+
+
+def bounded(row, fields):
+    require(
+        all(type(row[k]) is int and 0 <= row[k] <= 10**12 for k in fields),
+        "Counts must be bounded non-negative integers",
+    )
+
+
+def check_counts(a):
+    bounded(a, COUNTS)
+    n = a["calls"]
+    total = a["uncached"] + a["cached"] + a["output"]
+    require(1 <= n <= 1_000_000 and n <= total <= n * 10_000_000, "Implausible token or call count")
+
+
+def check_activity(row):
+    activities = row["activity"]
+    require(
+        type(activities) is list and 1 <= len(activities) <= len(MODELS) * len(SPEEDS) * 3,
+        "Expected model activity",
+    )
+    previous = None
+    models = set()
+    for a in activities:
+        require(type(a) is dict and set(a) == ACTIVITY, "Unexpected activity fields")
+        check_counts(a)
+        bounded(a, {"writes"})
+        key = a["model"], a["speed"], a["context"]
+        require(
+            all(type(x) is str for x in key)
+            and a["model"] in MODELS
+            and a["speed"] in SPEEDS
+            and a["context"] in {"short", "long", "unknown"},
+            "Unsupported model, speed or context",
+        )
+        require(previous is None or previous < key, "Duplicate or unordered activity")
+        previous = key
+        models.add(a["model"])
+        inputs = a["uncached"] + a["cached"]
+        if a["context"] == "short":
+            require(inputs <= a["calls"] * SHORT_LIMIT, "Inconsistent short input count")
+        elif a["context"] == "long":
+            require(inputs >= a["calls"] * (SHORT_LIMIT + 1), "Inconsistent long input count")
+        else:
+            require(a["calls"] > 1, "Single calls must have a known size band")
+        if row["status"] == "isolated":
+            require(
+                a["speed"] in STANDARD and not a["writes"],
+                "Nonstandard speed or writes cannot contribute to rates",
+            )
+    require(
+        row["status"] in ("isolated", "mixed", "excluded")
+        and (row["status"] == "mixed") == (len(models) > 1),
+        "Invalid attribution",
+    )
 
 
 def validate(raw):
-    require(len(raw) <= MAX_BYTES, "Submission exceeds 128 KiB")
+    require(len(raw) <= MAX_BYTES, "Submission exceeds 1 MiB")
     try:
         doc = json.loads(raw)
-        require(encode(doc) == raw, "Use the exact generated JSON, without extra fields or edits")
+        require(encode(doc) == raw, "Use the exact generated JSON")
     except (ValueError, RecursionError, OverflowError):
         raise ValueError("Invalid or noncanonical JSON. Regenerate with prepare.") from None
     require(
-        type(doc) is dict and set(doc) == {"schema", "model", "speed", "week", "spans"},
-        "Unexpected top-level fields",
+        type(doc) is dict and type(doc.get("schema")) is int and doc["schema"] in (1, 2, 3),
+        "Unsupported submission format",
     )
-    require(
-        type(doc["schema"]) is int
-        and doc["schema"] in (1, 2)
-        and type(doc["model"]) is str
-        and doc["model"] in MODELS
-        and (doc["schema"] != 1 or doc["model"] == V1_MODEL)
-        and doc["speed"] == "standard",
-        "Unsupported format, model or speed",
-    )
+    legacy = doc["schema"] < 3
+    fields = {"model", "speed"} if legacy else {"license"}
+    require(set(doc) == {"schema", "week", "spans"} | fields, "Unexpected top-level fields")
+    if legacy:
+        require(
+            type(doc["model"]) is str
+            and doc["model"] in V2_MODELS
+            and (doc["schema"] != 1 or doc["model"] == V1_MODEL)
+            and doc["speed"] == "standard",
+            "Unsupported legacy model or speed",
+        )
+    else:
+        require(doc["license"] == LICENSE, "Expected CC0-1.0 data terms")
     require(
         type(doc["week"]) is str and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", doc["week"]),
         "Invalid week",
@@ -127,13 +215,16 @@ def validate(raw):
         "Choose a completed Monday–Sunday GMT week",
     )
     rows = doc["spans"]
-    require(type(rows) is list and 1 <= len(rows) <= 512, "No usable data or too many spans")
+    require(type(rows) is list and 1 <= len(rows) <= 2200, "No usable data or too many spans")
     previous = {}
     window_start_day = {}
     last_key = None
     moved = 0
     for r in rows:
-        require(type(r) is dict and set(r) == FIELDS, "Unexpected span fields")
+        require(
+            type(r) is dict and set(r) == SPAN | (COUNTS if legacy else {"status", "activity"}),
+            "Unexpected span fields",
+        )
         require(
             type(r["plan"]) is str
             and r["plan"] in PLANS
@@ -141,19 +232,15 @@ def validate(raw):
             and r["meter"] in METERS.values(),
             "Unsupported plan or meter",
         )
-        require(
-            all(type(r[k]) is int and 0 <= r[k] <= 10**12 for k in FIELDS - {"meter", "plan"}),
-            "Counts must be bounded non-negative integers",
-        )
+        bounded(r, SPAN - {"meter", "plan"})
+        if legacy:
+            check_counts(r)
+        else:
+            check_activity(r)
         key = r["plan"], r["meter"]
         require(last_key is None or key >= last_key, "Unsorted series")
         last_key = key
         require(r["day"] < 7 and r["start"] <= r["end"] <= 100, "Invalid day or percentage")
-        require(
-            1 <= r["calls"] <= 1_000_000
-            and r["calls"] <= r["uncached"] + r["cached"] + r["output"] <= r["calls"] * 10_000_000,
-            "Implausible token or call count",
-        )
         prior = previous.get(key)
         if prior:
             require(
@@ -162,7 +249,6 @@ def validate(raw):
             )
             if r["window"] == prior["window"]:
                 require(r["start"] >= prior["end"], "Overlapping or decreasing readings")
-
         else:
             require(r["window"] == 1, "First window must be 1")
         first_day = window_start_day.setdefault((key, r["window"]), r["day"])
@@ -176,14 +262,50 @@ def validate(raw):
     return doc
 
 
+def activities(doc, row):
+    if doc["schema"] == 3:
+        return row["activity"]
+    return [
+        dict(
+            model=doc["model"],
+            speed="unrecorded",
+            context="unknown",
+            writes=0,
+            **{k: row[k] for k in COUNTS},
+        )
+    ]
+
+
 def digest(doc):
-    return sha256(encode(doc["spans"])).hexdigest()
+    # Detect relabelled copies even if tier, size bands or model names have changed.
+    flattened = []
+    for row in doc["spans"]:
+        data = activities(doc, row)
+        flattened.append(
+            {
+                **{k: row[k] for k in SPAN},
+                **{k: sum(a[k] for a in data) for k in COUNTS | {"writes"}},
+            }
+        )
+    return sha256(encode(flattened)).hexdigest()
 
 
 def read_file(path):
     require(not path.is_symlink() and path.is_file(), "Expected a regular JSON file")
     with path.open("rb") as stream:
         return validate(stream.read(MAX_BYTES + 1))
+
+
+def key_for(doc, who):
+    return doc["week"], who, doc.get("model", ALL)
+
+
+def conflicts(existing, key):
+    week, who, model = key
+    return any(
+        w == week and person == who and (model == ALL or m in (ALL, model))
+        for w, person, m in existing
+    )
 
 
 def history(root):
@@ -196,10 +318,10 @@ def history(root):
         doc = read_file(path)
         require(doc["week"] == week, "Date mismatch in file name")
         require(
-            suffix == (None if doc["schema"] == 1 else doc["model"]), "Model mismatch in file name"
+            suffix == (doc["model"] if doc["schema"] == 2 else None), "Model mismatch in file name"
         )
-        key = week, who, doc["model"]
-        require(key not in docs, "Duplicate participant, model and week")
+        key = key_for(doc, who)
+        require(not conflicts(docs, key), "Duplicate participant and week")
         marker = digest(doc)
         require(marker not in seen, "Duplicate measurement set")
         seen.add(marker)
@@ -209,30 +331,32 @@ def history(root):
 
 def check_addition(path, raw, author_id, existing):
     doc = validate(raw)
-    require(path == path_for(doc, author_id), "Path must match the author, model and week")
+    require(doc["schema"] == 3, "New submissions require v3. Update and prepare again.")
+    require(path == path_for(doc, author_id), "Path must match the author and week")
     require(
-        (doc["week"], participant(author_id), doc["model"]) not in existing,
-        "Already submitted for this model and week",
+        not conflicts(existing, key_for(doc, participant(author_id))),
+        "Already submitted for this week. Include all chosen models in one contribution.",
     )
-    require(
-        all(digest(doc) != digest(v) for v in existing.values()), "These measurements already exist"
-    )
+    marker = digest(doc)
+    require(all(marker != digest(v) for v in existing.values()), "These measurements already exist")
     return doc
 
 
 def series(doc):
-    grouped = group(doc["spans"], lambda r: (r["plan"], r["meter"]))
+    isolated = [r for r in doc["spans"] if r.get("status", "isolated") == "isolated"]
+    grouped = group(isolated, lambda r: (activities(doc, r)[0]["model"], r["plan"], r["meter"]))
     for key, spans in grouped.items():
         points = sum(r["end"] - r["start"] for r in spans)
         days = len({r["day"] for r in spans if r["end"] > r["start"]})
-        u, c, o = (sum(r[k] for r in spans) for k in ("uncached", "cached", "output"))
-        weighted = MODELS[doc["model"]].tokens(u, c, o)
+        tokens = [a for r in spans for a in activities(doc, r)]
+        u, c, o = (sum(a[k] for a in tokens) for k in ("uncached", "cached", "output"))
+        weighted = MODELS[key[0]].tokens(u, c, o)
         yield (
-            (doc["model"], *key),
+            key,
             dict(
                 points=points,
                 days=days,
-                calls=sum(r["calls"] for r in spans),
+                calls=sum(a["calls"] for a in tokens),
                 rate=weighted / points if points else None,
                 raw=(u + c + o) / points if points else None,
                 share=c / (u + c + o),
@@ -242,11 +366,22 @@ def series(doc):
 
 
 def review(doc, existing):
-    from statistics import median
-
-    lines = [
-        f"{doc['model']} at standard speed. Week of {doc['week']} GMT. {len(doc['spans'])} daily spans."
-    ]
+    lines = [f"Week of {doc['week']} GMT. {len(doc['spans'])} spans."]
+    by_meter = group(doc["spans"], lambda r: (r["plan"], r["meter"]))
+    for (plan, meter), rows in by_meter.items():
+        data = [a for r in rows for a in activities(doc, r)]
+        models = ", ".join(sorted({a["model"] for a in data}))
+        lines.append(f"{plan} {meter} · {models}")
+        unknown = sum(a["calls"] for a in data if a["speed"] == "unrecorded")
+        if unknown:
+            lines.append(
+                f"Speed unrecorded on {unknown} calls. Confirm standard speed before sharing."
+            )
+        for status_name in ("mixed", "excluded"):
+            spans = [r for r in rows if r.get("status") == status_name]
+            if spans:
+                points = sum(r["end"] - r["start"] for r in spans)
+                lines.append(f"{points} {status_name} points omitted from all model rates.")
     for key, s in series(doc):
         old = [
             item["rate"]
@@ -257,7 +392,7 @@ def review(doc, existing):
         value = f"{s['rate']:,.0f} weighted tokens per point" if s["rate"] else "no movement"
         verdict = "eligible" if s["eligible"] else "too little activity for trends"
         lines.append(
-            f"{key[1]} {key[2]} / {s['calls']} calls / {s['points']} points / "
+            f"{key[0]} {key[1]} {key[2]} / {s['calls']} calls / {s['points']} points / "
             f"{s['days']} active days / {s['share']:.1%} cached / {value} / {verdict}"
         )
         if s["rate"] and len(old) >= 5 and not 0.5 <= s["rate"] / median(old) <= 2:

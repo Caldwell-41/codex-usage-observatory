@@ -6,7 +6,7 @@ from random import Random
 from xml.sax.saxutils import escape
 
 from .collect import stamp
-from .models import MODELS, V1_MODEL, Weights, model_of
+from .models import ALL, MODELS, V1_MODEL, Weights, model_of
 from .stats import compare, group, rate, sums, work_hours
 
 
@@ -78,11 +78,42 @@ def office_table(rows, rng):
     return table
 
 
-def describe(rows, issues, start, end):
+def personal(rows, issues, start, end, model):
+    """Produce separate local reports from one account timeline."""
+    if model != ALL and any(r.calls and not r.reason for r in rows):
+        return describe(rows, issues, start, end)
+    if not rows:
+        raise ValueError("No meter readings in the selected period")
+    lines = [
+        "# Private usage summary",
+        "",
+        f"{stamp(start)} to {stamp(end)} GMT. Each meter is counted independently.",
+        "Mixed periods and nonstandard speeds are excluded from per-model rates.",
+        "Missing speeds are provisionally counted as standard. Verify them before sharing.",
+        "",
+    ]
+    lines.extend(f"- {k} — {v:,}" for k, v in sorted(issues.items()) if v)
+    charts = {}
+    names = sorted({key[0] for b in rows for key in b.activity})
+    if not names:
+        raise ValueError("No selected model activity with meter readings in this period")
+    for name in names:
+        selected = [b for b in rows if b.model == name]
+        if not any(b.calls and not b.reason for b in selected):
+            lines.extend(["", f"**{name}** — no isolated standard-speed observations."])
+            continue
+        body, figures = describe(selected, {}, start, end, prefix=name + "-")
+        lines.extend(["", body])
+        charts.update(figures)
+    return "\n".join(lines) + "\n", charts
+
+
+def describe(rows, issues, start, end, prefix=""):
     if not rows:
         raise ValueError("No meter readings in the selected period")
     model = model_of(rows)
-    cache, output = MODELS[model]
+    base, c_weight, o_weight = MODELS[model]
+    cache, output = c_weight / base, o_weight / base
     rng = Random(271828)
     lines = [
         f"# Personal report · {model} · standard speed",
@@ -93,7 +124,7 @@ def describe(rows, issues, start, end):
         "Check that the inputs cover one account and all its activity.",
         "",
         f"Raw is input plus output. Weighted is uncached input + {cache:g} × cached input + {output:g} × output. "
-        "Reasoning is included in output. Weighting is a working assumption.",
+        "Reasoning is included in output. The same weights apply to short and long requests. These weights are estimates.",
         "",
         "Intervals use 20,000 resamples of groups of six nearby observations. "
         "Short periods, whole percentages and unrecorded work limit precision. "
@@ -103,10 +134,13 @@ def describe(rows, issues, start, end):
         "",
     ]
     lines.extend(f"- {name} — {count:,}" for name, count in sorted(issues.items()) if count)
+    if not issues:
+        del lines[-2:]
     charts, totals = {}, {}
     for (plan, meter), all_rows in group(rows, lambda r: (r.plan, r.meter)).items():
-        data = [r for r in all_rows if not r.reason]
-        if not any(b.calls for b in data):
+        # A flat counter-only update is useful for the balance, not as a work sample.
+        data = [r for r in all_rows if not r.reason and r.calls]
+        if not data:
             continue
         result = rate(data, rng)
         totals[plan, meter] = result
@@ -175,12 +209,16 @@ def describe(rows, issues, start, end):
                 first, last = list(windows.values())[0], list(windows.values())[-1]
                 shifts = [
                     100
-                    * (sums(last, Weights(c, o))["rate"] / sums(first, Weights(c, o))["rate"] - 1)
+                    * (
+                        sums(last, Weights(base, c, o))["rate"]
+                        / sums(first, Weights(base, c, o))["rate"]
+                        - 1
+                    )
                     for c, o in (
-                        (cache / 2, output),
-                        (cache * 2, output),
-                        (cache, output / 2),
-                        (cache, output * 2),
+                        (c_weight / 2, o_weight),
+                        (c_weight * 2, o_weight),
+                        (c_weight, o_weight / 2),
+                        (c_weight, o_weight * 2),
                     )
                 ]
                 lines.append(
@@ -213,8 +251,8 @@ def describe(rows, issues, start, end):
                 f"| {day} | {labels[w]} | {d['points']} | {number(d['rate'])} | {bounds(d['ci'])} |"
             )
             daily.append((day, labels[w], d["rate"], d["ci"]))
-        charts[f"{plan}-{meter}"] = chart(plan, meter, daily, model)
-        lines.extend(["", f"[Daily chart]({plan}-{meter}.svg)"])
+        charts[f"{prefix}{plan}-{meter}"] = chart(plan, meter, daily, model)
+        lines.extend(["", f"[Daily chart]({prefix}{plan}-{meter}.svg)"])
     if not totals:
         raise ValueError(
             f"No paired standard {model} tokens and meter readings in the selected period."
@@ -244,7 +282,10 @@ def describe(rows, issues, start, end):
 def chart(plan, meter, daily, model=V1_MODEL):
     """Static local report. Each plan and meter has its own zero-based scale."""
     high = max([ci[1] if ci else value or 0 for _, _, value, ci in daily] + [1])
-    x = lambda v: 250 + 610 * v / high
+
+    def x(v):
+        return 250 + 610 * v / high
+
     height = 160 + len(daily) * 50
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="{height}" viewBox="0 0 1100 {height}">',

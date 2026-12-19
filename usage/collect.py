@@ -6,11 +6,20 @@ import gzip
 import json
 import math
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from hashlib import sha256
 
-from .models import DEFAULT_MODEL, MODELS, V1_MODEL
+from .models import (
+    ALL,
+    DEFAULT_MODEL,
+    MODELS,
+    SHORT_LIMIT,
+    SPEEDS,
+    STANDARD,
+    V1_MODEL,
+    V2_MODELS,
+)
 
 try:
     from compression import zstd
@@ -52,27 +61,50 @@ class Event:
     time: float
     key: str  # local deduplication only, never submitted
     plan: str
-    kind: str  # target, review, other, reading
+    kind: str  # target, excluded (known tier/writes), review, other, reading
     calls: int
     uncached: int
     cached: int
     output: int
     meters: tuple  # (duration, expiry, used_percent)
 
-    model: str = V1_MODEL  # selected series, including for excluded activity
+    model: str = V1_MODEL
+    speed: str = "unrecorded"
+    writes: int = 0
+
+    @property
+    def tracked(self):
+        return self.kind in {"target", "excluded"}
+
+    @property
+    def context(self):
+        # An aggregate from an older device cannot reveal per-request sizes.
+        if self.calls != 1:
+            return "unknown"
+        return "long" if self.uncached + self.cached > SHORT_LIMIT else "short"
 
     def check(self):
         if (
             not isinstance(self.key, str)
             or len(self.key) != 64
+            or any(c not in "0123456789abcdef" for c in self.key)
+            or type(self.time) not in (int, float)
             or not math.isfinite(self.time)
+            or self.time <= 0
             or self.model not in MODELS
-            or self.kind not in {"target", "review", "other", "reading"}
+            and (self.tracked or self.model != ALL)
+            or self.speed not in SPEEDS
+            or self.kind not in {"target", "excluded", "review", "other", "reading"}
             or self.plan not in PLANS | {"unknown"}
-            or not integers([self.calls, self.uncached, self.cached, self.output])
+            or not integers([self.calls, self.uncached, self.cached, self.output, self.writes])
             or (self.kind == "reading") != (self.calls == 0)
-            or (self.kind != "target" and any((self.uncached, self.cached, self.output)))
+            or self.tracked != bool(self.uncached + self.cached + self.output)
+            or not self.tracked
+            and (self.writes or self.speed != "unrecorded")
+            or self.tracked
+            and (self.kind == "target") != (self.speed in STANDARD and not self.writes)
             or len(self.meters) > 2
+            or any(len(row) != 3 for row in self.meters)
             or len({r[0] for r in self.meters}) != len(self.meters)
         ):
             raise ValueError("Invalid private event")
@@ -101,8 +133,8 @@ def meter_values(limits):
     return tuple(sorted(rows))
 
 
-def parse_session(path, start, end, issues, target):
-    previous = model = speed = None
+def parse_session(path, start, end, issues, target, *, coverage=None):
+    previous = model = tier = settings_model = settings_speed = None
     sid = path.name.split(".jsonl")[0]
     fork = False
     opener = open
@@ -121,7 +153,9 @@ def parse_session(path, start, end, issues, target):
                 for tag in (b'"session_meta"', b'"turn_context"', b'"event_msg"', b'"token_count"')
             ):
                 continue
-            if b'"event_msg"' in line[:160] and b'"token_count"' not in line[:512]:
+            if b'"event_msg"' in line[:160] and not (
+                b'"token_count"' in line[:512] or b'"thread_settings_applied"' in line[:512]
+            ):
                 continue
             try:
                 data = json.loads(line)
@@ -131,7 +165,17 @@ def parse_session(path, start, end, issues, target):
                     fork = bool(item.get("forked_from_id"))
                     continue
                 if data["type"] == "turn_context":
-                    model, speed = item.get("model"), item.get("service_tier")
+                    model, tier = item.get("model"), item.get("service_tier")
+                    if tier is None and settings_model in (None, model):
+                        tier = settings_speed
+                    continue
+                if data["type"] == "event_msg" and item.get("type") == "thread_settings_applied":
+                    # May occur after turn_context. Read only the matching model and tier.
+                    settings = item.get("thread_settings") or {}
+                    settings_model = settings.get("model")
+                    settings_speed = settings.get("service_tier")
+                    if settings_model in (None, model):
+                        tier = settings_speed
                     continue
                 if data["type"] != "event_msg" or item.get("type") != "token_count":
                     continue
@@ -152,35 +196,44 @@ def parse_session(path, start, end, issues, target):
                 plan = limits.get("plan_type")
                 plan = plan if plan in PLANS else "unknown"
                 meters = meter_values(limits)
-                kind = "reading"
-                uncached = cached = output = 0
+                kind, selected, speed = "reading", target, "unrecorded"
+                uncached = cached = output = writes = 0
                 if total and total != prior:
+                    kind = "other"
+                    in_range = not coverage or coverage[0] <= when < coverage[1]
                     if not last:
                         issues["missing call counts"] += 1
-                        kind = "other"
                     elif model == REVIEW:
                         kind = "review"
-                    elif model != target or speed not in (None, "default", "standard"):
-                        kind = "other"
+                    elif model not in MODELS:
+                        if in_range:
+                            issues["unregistered model calls"] += 1
+                    elif target != ALL and model != target:
+                        if in_range:
+                            issues[f"other model calls / {model}"] += 1
+                    elif tier is not None and tier not in SPEEDS | {"default"}:
+                        issues["unsupported speed"] += 1
                     else:
-                        inp, read, out, reasoning, writes = [last.get(k, 0) for k in FIELDS]
+                        inp, read, out, reasoning, write = [last.get(k, 0) for k in FIELDS]
                         if (
                             not all(k in last for k in FIELDS[:3])
-                            or not integers([inp, read, out, reasoning, writes])
+                            or not integers([inp, read, out, reasoning, write])
                             or read > inp
                             or reasoning > out
                             or not (inp or out)
                         ):
                             issues["invalid token fields"] += 1
-                            kind = "other"
-                        elif writes:
-                            issues["nonzero cache writes"] += 1
-                            kind = "other"
                         else:
-                            kind = "target"
-                            uncached, cached, output = inp - read, read, out
-                            if speed is None:
+                            speed = "standard" if tier == "default" else tier or "unrecorded"
+                            selected = model
+                            uncached, cached, output, writes = inp - read, read, out, write
+                            kind = "target" if speed in STANDARD and not writes else "excluded"
+                            if speed == "unrecorded":
                                 issues["speed not recorded"] += 1
+                            if speed not in STANDARD:
+                                issues["nonstandard speed"] += 1
+                            if writes:
+                                issues["nonzero cache writes"] += 1
                             if any(
                                 total.get(k, 0) - (prior or {}).get(k, 0) != last.get(k, 0)
                                 for k in FIELDS[:3]
@@ -192,12 +245,11 @@ def parse_session(path, start, end, issues, target):
                 if kind == "reading" and not meters:
                     continue
                 # Copies of the same session have the same call key, even across machines.
-                ident = [
-                    sid,
-                    when,
-                    total,
-                    "astra" if kind == "target" and target == V1_MODEL else kind,
-                ]
+                # Older exports may lack the tier. Its discovery must not create another call.
+                key_kind = "target" if kind == "excluded" else kind
+                if key_kind == "target" and selected == V1_MODEL:
+                    key_kind = "astra"
+                ident = [sid, when, total, key_kind]
                 key = sha256(json.dumps(ident, sort_keys=True).encode()).hexdigest()
                 yield Event(
                     when,
@@ -209,22 +261,35 @@ def parse_session(path, start, end, issues, target):
                     cached,
                     output,
                     meters,
-                    target,
+                    selected,
+                    speed,
+                    writes,
                 ).check()
             except (TypeError, ValueError, AttributeError, KeyError, OverflowError):
                 issues["unreadable usage event"] += 1
 
 
-def collect(roots, imports, start, end, model=DEFAULT_MODEL):
-    if model not in MODELS:
+def collect(roots, imports, start, end, model=DEFAULT_MODEL, *, coverage=None):
+    if model != ALL and model not in MODELS:
         raise ValueError("Unsupported model")
     issues = Counter()
     events = {}
 
     def add(event):
         if event.key in events:
-            if events[event.key] != event:
-                raise ValueError("Conflicting copies of the same event")
+            old = events[event.key]
+            if old != event:
+                # A legacy device may have missed thread_settings_applied.
+                if old.speed == "unrecorded":
+                    old, event = event, old
+                if (
+                    not old.tracked
+                    or not event.tracked
+                    or event.speed != "unrecorded"
+                    or replace(event, speed=old.speed, kind=old.kind) != old
+                ):
+                    raise ValueError("Conflicting copies of the same event")
+                event = old
             issues["duplicate copies"] += 1
         events[event.key] = event
 
@@ -241,49 +306,81 @@ def collect(roots, imports, start, end, model=DEFAULT_MODEL):
                 if not path.name.endswith((".jsonl", ".jsonl.zst", ".jsonl.gz")):
                     issues["unsupported log format"] += 1
                     continue
-                for event in parse_session(path, start, end, issues, model):
+                for event in parse_session(path, start, end, issues, model, coverage=coverage):
                     add(event)
     for path in imports:
-        with path.open(encoding="utf-8") as stream:
-            header = json.loads(next(stream, "{}"))
-            legacy = header.get("format") == "private-v1"
-            if legacy:
-                if "model" in header:
-                    raise ValueError("Unexpected model field in legacy export")
-                recorded = V1_MODEL
-            elif header.get("format") == "private-v2":
-                recorded = header.get("model")
-            else:
-                raise ValueError("Expected a private device export")
-            if recorded != model:
-                raise ValueError(
-                    "Device export model differs from --model. Re-export for the selected model."
-                )
-            issues.update(header["issues"])
-            if header["start"] > start or header["end"] < end:
-                issues["partial import coverage"] += 1
-            for line in stream:
-                data = json.loads(line)
-                data["meters"] = tuple(tuple(row) for row in data["meters"])
-                if legacy:
-                    if data.get("kind") == "astra":
-                        data["kind"] = "target"
-                    if "model" in data:
-                        raise ValueError("Unexpected model in legacy record")
-                elif data.get("model") != model:
-                    raise ValueError("Device record differs from the selected model")
-                event = Event(**data).check()
-                if start <= event.time < end:
-                    add(event)
+        try:
+            with path.open(encoding="utf-8") as stream:
+                header = json.loads(next(stream))
+                version = header.get("format")
+                if version == "private-v1":
+                    if "model" in header:
+                        raise ValueError("Unexpected model field in legacy export")
+                    recorded = V1_MODEL
+                elif version in ("private-v2", "private-v3"):
+                    recorded = header["model"]
+                    if version == "private-v2" and recorded not in V2_MODELS:
+                        raise ValueError("Invalid legacy model")
+                else:
+                    raise ValueError("Expected a private device export")
+                if recorded != model:
+                    raise ValueError(
+                        "Device export model differs from --model. Re-export for the selected model."
+                    )
+                if not isinstance(header["issues"], dict) or not integers(
+                    header["issues"].values()
+                ):
+                    raise ValueError("Invalid private device export")
+                issues.update(header["issues"])
+                want_start, want_end = coverage or (start, end)
+                a, b = header["start"], header["end"]
+                if not (math.isfinite(a) and math.isfinite(b) and a < b):
+                    raise ValueError("Invalid private device export")
+                if a > want_start or b < want_end:
+                    issues["partial import coverage"] += 1
+                for line in stream:
+                    data = json.loads(line)
+                    data["meters"] = tuple(tuple(row) for row in data["meters"])
+                    if version == "private-v1":
+                        if data.get("kind") == "astra":
+                            data["kind"] = "target"
+                        if "model" in data:
+                            raise ValueError("Unexpected model in legacy record")
+                    elif "model" not in data:
+                        raise ValueError("Missing device model")
+                    if version == "private-v3" and not {"speed", "writes"} <= data.keys():
+                        raise ValueError("Invalid private device export")
+                    event = Event(**data).check()
+                    if not a <= event.time < b:
+                        raise ValueError("Device record falls outside its stated coverage")
+                    if (model != ALL or not event.tracked) and event.model != model:
+                        raise ValueError("Device record differs from the selected model")
+                    if start <= event.time < end:
+                        add(event)
+        except (
+            AttributeError,
+            TypeError,
+            KeyError,
+            StopIteration,
+            OverflowError,
+            json.JSONDecodeError,
+            UnicodeError,
+            RecursionError,
+        ):
+            raise ValueError("Invalid private device export") from None
     return sorted(events.values(), key=lambda x: (x.time, x.key)), issues
 
 
 def save_private(path, events, issues, start, end, model=DEFAULT_MODEL):
-    if model not in MODELS or any(e.model != model for e in events):
-        raise ValueError("Cannot export different models together")
+    if (model != ALL and model not in MODELS) or any(
+        e.model != model and not (model == ALL and e.tracked and e.model in MODELS) for e in events
+    ):
+        raise ValueError("Export selection differs from the events")
+    # Discovery of other registered names is local to the scanner.
+    safe = {key: n for key, n in issues.items() if not key.startswith("other model calls / ")}
     with path.open("x", encoding="utf-8") as stream:
         print(
-            json.dumps(dict(format="private-v2", model=model, issues=issues, start=start, end=end)),
+            json.dumps(dict(format="private-v3", model=model, issues=safe, start=start, end=end)),
             file=stream,
         )
         for event in events:

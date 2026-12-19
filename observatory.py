@@ -13,23 +13,25 @@ from usage.community import report
 from usage.data import (
     DAYS,
     NOTICE,
-    check_addition,
+    conflicts,
+    digest,
     encode,
     history,
+    key_for,
     latest_week,
     monday,
     packet,
     participant,
-    path_for,
     read_file,
     require,
     review,
+    status,
     validate,
 )
 from usage.meter import measure
-from usage.models import DEFAULT_MODEL, MODELS
+from usage.models import ALL, DEFAULT_MODEL, MODELS
 from usage.publish import submit
-from usage.report import describe
+from usage.report import personal
 
 ROOT = Path(__file__).resolve().parent
 PRIVATE = Path.home() / ".codex-usage-observatory"
@@ -46,9 +48,9 @@ def parser():
         cmd = commands.add_parser(name, help=help_text)
         cmd.add_argument(
             "--model",
-            choices=sorted(MODELS),
+            choices=[ALL, *sorted(MODELS)],
             default=DEFAULT_MODEL,
-            help=f"Exact log model ID (default {DEFAULT_MODEL})",
+            help=f"One exact log model ID (default {DEFAULT_MODEL}) or all registered models",
         )
         cmd.add_argument(
             "--home",
@@ -91,7 +93,13 @@ def parser():
     cmd.add_argument(
         "--confirm-coverage",
         action="store_true",
-        help="I reviewed the data, all devices are covered and speed is standard",
+        help="I checked all devices and confirmed standard speed wherever the tier is missing",
+    )
+    cmd.add_argument("--account", help="GitHub login to verify before uploading")
+    cmd.add_argument(
+        "--accept-cc0",
+        action="store_true",
+        help="I have the right to share the reviewed aggregates and dedicate them under CC0 1.0",
     )
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
@@ -132,10 +140,13 @@ def community(args):
         who = participant(args.github_id)
         for path in sorted(args.personal.glob("week-*.json")):
             doc = read_file(path)
-            key = doc["week"], who, doc["model"]
-            if key in docs:
+            key = key_for(doc, who)
+            if conflicts(docs, key):
                 continue
-            check_addition(path_for(doc, args.github_id), encode(doc), args.github_id, docs)
+            marker = digest(doc)
+            require(
+                all(marker != digest(prev) for prev in docs.values()), "Duplicate personal data"
+            )
             docs[key] = doc
     output = report(docs)
     if args.stdout:
@@ -166,9 +177,11 @@ def local(args):
     default_home = Path(os.environ.get("CODEX_HOME", str(Path.home() / ".codex"))).expanduser()
     roots = [] if args.only_imports else args.home or [default_home]
     require(roots or args.include, "Add at least one source.")
-    # Warm up integer balances across week boundaries and allow a closing Sol buffer.
+    # Warm up integer balances across week boundaries and allow a closing buffer for other activity.
     read_start, read_end = start - 86400, min(now.timestamp(), end + 3600)
-    events, issues = collect(roots, args.include, read_start, read_end, args.model)
+    events, issues = collect(
+        roots, args.include, read_start, read_end, args.model, coverage=(start, end)
+    )
     require(events, "No usage events found. Check the requested dates and Codex home.")
     out = directory(args.out)
     if args.command == "export":
@@ -176,7 +189,7 @@ def local(args):
         save_private(path, events, issues, read_start, read_end, args.model)
         print("Private export, includes precise times. Do not publish.", path)
         return
-    rows, counters = measure(events, start, end)
+    rows, counters = measure(events, start, end, args.model)
     issues.update(counters)
     print(
         f"{args.model} · {stamp(start)} to {stamp(end)} GMT. Devices and chat coverage must be checked separately."
@@ -197,7 +210,7 @@ def local(args):
                 f.write(raw)
             print("Local only.", dest)
         return
-    body, charts = describe(rows, issues, start, end)
+    body, charts = personal(rows, issues, start, end, args.model)
     dest = out / now.strftime("report-%Y%m%dT%H%M%S-%fZ")
     dest.mkdir(mode=0o700)
     (dest / "report.md").write_text(body, encoding="utf-8")
@@ -207,7 +220,10 @@ def local(args):
     if timestamp(str(week)) < start:
         week += DAYS
     while timestamp(str(week + DAYS)) <= end:
-        if any(not r.reason and r.points and str(week) <= r.day < str(week + DAYS) for r in rows):
+        if any(
+            status(r) and r.calls and r.points and str(week) <= r.day < str(week + DAYS)
+            for r in rows
+        ):
             doc = packet(rows, week)
             raw = encode(doc)
             validate(raw)
@@ -225,7 +241,14 @@ def main():
         if args.command == "community":
             community(args)
         elif args.command == "submit":
-            submit(args.file, history(ROOT), args.publish, args.confirm_coverage)
+            submit(
+                args.file,
+                history(ROOT),
+                args.publish,
+                args.confirm_coverage,
+                args.account,
+                args.accept_cc0,
+            )
         elif args.command == "validate":
             print(review(read_file(args.file), history(ROOT)))
         else:

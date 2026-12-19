@@ -15,7 +15,7 @@ from .data import (
     review,
     validate,
 )
-from .models import V1_MODEL
+from .models import V2_MODELS
 
 UPSTREAM = "Caldwell-41/codex-usage-observatory"
 
@@ -43,19 +43,24 @@ def api(path, data=None, *, missing=False):
     return json.loads(result.stdout)
 
 
-def publish(raw, existing, request=api):
+def publish(raw, existing, login, request=api):
     doc = validate(raw)
+    require(doc["schema"] == 3, "Use prepare again with a current client before publishing.")
+    require(login, "Pin the intended public GitHub account with --account LOGIN.")
     account = request("user")
     user, number = account["login"], account["id"]
+    require(
+        user.casefold() == login.casefold(),
+        f"GitHub is signed in as {user}. This differs from --account. Nothing uploaded.",
+    )
     path = path_for(doc, number)
     check_addition(path, raw, number, existing)
-    paths = [path]
-    if doc["model"] == V1_MODEL:
-        # An older client or stale checkout may not have seen the other schema yet.
-        paths.append(public_path(doc["week"], number, V1_MODEL, 3 - doc["schema"]))
+    # v1 and v3 share a filename. Also check both paths a v2 client could use.
+    paths = [path] + [public_path(doc["week"], number, m, 2) for m in V2_MODELS]
     for candidate in paths:
         if request(f"repos/{UPSTREAM}/contents/{candidate}", missing=True) is not None:
-            raise ValueError("This model and week already exist upstream.")
+            raise ValueError("Measurements for this week already exist upstream.")
+    print(f"Publishing as {user} (id {number}) to {path} under CC0 1.0.", flush=True)
     repo = f"{user}/{UPSTREAM.split('/')[1]}"
     prefix = f"repos/{repo}"
     if repo.lower() != UPSTREAM.lower():
@@ -72,10 +77,10 @@ def publish(raw, existing, request=api):
             "Expected a fork of this project. Check the fork before retrying.",
         )
     # A stable name also prevents duplicate open submissions on a retry.
-    branch = f"usage-{doc['model']}-{doc['week']}"
+    branch = f"usage-{doc['week']}"
     main = request(f"repos/{UPSTREAM}/git/ref/heads/main")["object"]["sha"]
     request(prefix + "/git/refs", {"ref": "refs/heads/" + branch, "sha": main})
-    title = f"Add {doc['model']} usage for week of {doc['week']}"
+    title = f"Add Codex usage for week of {doc['week']}"
     identity = {"name": user, "email": f"{number}+{user}@users.noreply.github.com"}
     request(
         f"{prefix}/contents/{path}",
@@ -94,14 +99,15 @@ def publish(raw, existing, request=api):
             "title": title,
             "head": user + ":" + branch,
             "base": "main",
-            "body": "I reviewed the aggregate measurements and confirm standard speed and device coverage. "
-            "Please review the validation results and any coverage limitations before merging.",
+            "body": "I reviewed the weekly aggregates, confirm device coverage and confirm standard "
+            "speed for any calls without a recorded tier. I have the right to share these "
+            "aggregates and dedicate them under CC0 1.0. Please review Verify before merging.",
         },
     )
     return pr["html_url"]
 
 
-def submit(path, existing, publish_now, coverage):
+def submit(path, existing, publish_now, coverage, login=None, accept_cc0=False):
     require(path.is_file() and not path.is_symlink(), "Expected a regular prepared file")
     with path.open("rb") as f:
         raw = f.read(MAX_BYTES + 1)
@@ -110,10 +116,15 @@ def submit(path, existing, publish_now, coverage):
     print(NOTICE)
     print(raw.decode())
     if not publish_now:
+        if login:
+            print(f"Intended public account: {login} (checked only at publication).")
         print("Preview only. No GitHub requests made.")
         return
     require(
         coverage,
-        "Confirm all devices and standard speed with --confirm-coverage before publishing.",
+        "Confirm device coverage and any unrecorded speeds with --confirm-coverage.",
     )
-    print(publish(raw, existing))
+    require(
+        accept_cc0, "Review DATA-LICENSE and use --accept-cc0 to share aggregates under CC0 1.0."
+    )
+    print(publish(raw, existing, login))
