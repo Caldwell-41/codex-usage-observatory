@@ -1,0 +1,2082 @@
+{
+  "days": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "license": "CC0-1.0",
+  "schema": 4,
+  "spans": [
+    {
+      "activity": [
+        {
+          "cached": 1678336,
+          "calls": 26,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 10797,
+          "speed": "standard",
+          "uncached": 88607,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 6,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 144256,
+          "calls": 5,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 1752,
+          "speed": "standard",
+          "uncached": 60086,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 8,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 6,
+      "status": "excluded",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1133440,
+          "calls": 22,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 14387,
+          "speed": "standard",
+          "uncached": 58448,
+          "writes": 0
+        },
+        {
+          "cached": 1327744,
+          "calls": 18,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 12914,
+          "speed": "standard",
+          "uncached": 32684,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 36,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 8,
+      "status": "mixed",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 4083840,
+          "calls": 55,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 27137,
+          "speed": "standard",
+          "uncached": 213459,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 51,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 36,
+      "status": "excluded",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1256832,
+          "calls": 22,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 12314,
+          "speed": "standard",
+          "uncached": 67995,
+          "writes": 0
+        },
+        {
+          "cached": 1938304,
+          "calls": 27,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 14639,
+          "speed": "standard",
+          "uncached": 92271,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 83,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 51,
+      "status": "mixed",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1392640,
+          "calls": 23,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 9491,
+          "speed": "standard",
+          "uncached": 93232,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 90,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 83,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 115072,
+          "calls": 4,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 4768,
+          "speed": "standard",
+          "uncached": 48281,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 97,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 90,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1614464,
+          "calls": 35,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 11965,
+          "speed": "standard",
+          "uncached": 53804,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 27,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 2455680,
+          "calls": 61,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 25221,
+          "speed": "standard",
+          "uncached": 242308,
+          "writes": 0
+        }
+      ],
+      "day": 3,
+      "end": 68,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 942336,
+          "calls": 16,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 8148,
+          "speed": "standard",
+          "uncached": 10237,
+          "writes": 0
+        }
+      ],
+      "day": 4,
+      "end": 81,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 68,
+      "status": "isolated",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 1262336,
+          "calls": 25,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 15857,
+          "speed": "standard",
+          "uncached": 57467,
+          "writes": 0
+        }
+      ],
+      "day": 4,
+      "end": 26,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 1997184,
+          "calls": 32,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 17341,
+          "speed": "standard",
+          "uncached": 161961,
+          "writes": 0
+        }
+      ],
+      "day": 4,
+      "end": 51,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 5
+    },
+    {
+      "activity": [
+        {
+          "cached": 3174400,
+          "calls": 74,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 48305,
+          "speed": "standard",
+          "uncached": 130709,
+          "writes": 0
+        }
+      ],
+      "day": 5,
+      "end": 88,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 6
+    },
+    {
+      "activity": [
+        {
+          "cached": 2507008,
+          "calls": 40,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 18850,
+          "speed": "standard",
+          "uncached": 68733,
+          "writes": 0
+        }
+      ],
+      "day": 5,
+      "end": 99,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 60,
+      "status": "isolated",
+      "window": 7
+    },
+    {
+      "activity": [
+        {
+          "cached": 2665984,
+          "calls": 44,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 30294,
+          "speed": "standard",
+          "uncached": 144481,
+          "writes": 0
+        }
+      ],
+      "day": 6,
+      "end": 97,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 48,
+      "status": "isolated",
+      "window": 8
+    },
+    {
+      "activity": [
+        {
+          "cached": 5076224,
+          "calls": 77,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 55252,
+          "speed": "standard",
+          "uncached": 229337,
+          "writes": 0
+        }
+      ],
+      "day": 6,
+      "end": 100,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 9
+    },
+    {
+      "activity": [
+        {
+          "cached": 472192,
+          "calls": 9,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 1858,
+          "speed": "standard",
+          "uncached": 152964,
+          "writes": 0
+        }
+      ],
+      "day": 6,
+      "end": 11,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 10
+    },
+    {
+      "activity": [
+        {
+          "cached": 97408,
+          "calls": 5,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 1077,
+          "speed": "standard",
+          "uncached": 69255,
+          "writes": 0
+        }
+      ],
+      "day": 6,
+      "end": 11,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 11
+    },
+    {
+      "activity": [
+        {
+          "cached": 1049600,
+          "calls": 22,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 6013,
+          "speed": "standard",
+          "uncached": 62903,
+          "writes": 0
+        }
+      ],
+      "day": 7,
+      "end": 3,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 12
+    },
+    {
+      "activity": [
+        {
+          "cached": 786560,
+          "calls": 17,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 4663,
+          "speed": "standard",
+          "uncached": 59997,
+          "writes": 0
+        }
+      ],
+      "day": 7,
+      "end": 3,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 13
+    },
+    {
+      "activity": [
+        {
+          "cached": 3430656,
+          "calls": 29,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 16040,
+          "speed": "standard",
+          "uncached": 199689,
+          "writes": 0
+        }
+      ],
+      "day": 7,
+      "end": 9,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 14
+    },
+    {
+      "activity": [
+        {
+          "cached": 4760064,
+          "calls": 74,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 27051,
+          "speed": "standard",
+          "uncached": 361787,
+          "writes": 0
+        }
+      ],
+      "day": 8,
+      "end": 17,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 15
+    },
+    {
+      "activity": [
+        {
+          "cached": 54919040,
+          "calls": 762,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 152824,
+          "speed": "standard",
+          "uncached": 1386811,
+          "writes": 0
+        }
+      ],
+      "day": 8,
+      "end": 100,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 16
+    },
+    {
+      "activity": [
+        {
+          "cached": 985216,
+          "calls": 18,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 7146,
+          "speed": "standard",
+          "uncached": 133101,
+          "writes": 0
+        }
+      ],
+      "day": 8,
+      "end": 6,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 17
+    },
+    {
+      "activity": [
+        {
+          "cached": 4950144,
+          "calls": 80,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 33392,
+          "speed": "standard",
+          "uncached": 331349,
+          "writes": 0
+        }
+      ],
+      "day": 9,
+      "end": 17,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 18
+    },
+    {
+      "activity": [
+        {
+          "cached": 4803584,
+          "calls": 62,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 16637,
+          "speed": "standard",
+          "uncached": 199043,
+          "writes": 0
+        }
+      ],
+      "day": 9,
+      "end": 11,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 19
+    },
+    {
+      "activity": [
+        {
+          "cached": 5646592,
+          "calls": 40,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 17631,
+          "speed": "standard",
+          "uncached": 249819,
+          "writes": 0
+        }
+      ],
+      "day": 10,
+      "end": 21,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 11,
+      "status": "isolated",
+      "window": 19
+    },
+    {
+      "activity": [
+        {
+          "cached": 7104128,
+          "calls": 86,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 22169,
+          "speed": "standard",
+          "uncached": 241861,
+          "writes": 0
+        }
+      ],
+      "day": 10,
+      "end": 17,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 20
+    },
+    {
+      "activity": [
+        {
+          "cached": 188672,
+          "calls": 5,
+          "context": "short",
+          "model": "gpt-6-astra",
+          "output": 1366,
+          "speed": "standard",
+          "uncached": 2485,
+          "writes": 0
+        }
+      ],
+      "day": 10,
+      "end": 7,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 5,
+      "status": "isolated",
+      "window": 21
+    },
+    {
+      "activity": [
+        {
+          "cached": 925440,
+          "calls": 15,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 13223,
+          "speed": "standard",
+          "uncached": 100600,
+          "writes": 0
+        }
+      ],
+      "day": 11,
+      "end": 5,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 22
+    },
+    {
+      "activity": [
+        {
+          "cached": 26913664,
+          "calls": 184,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 57463,
+          "speed": "standard",
+          "uncached": 536443,
+          "writes": 0
+        }
+      ],
+      "day": 11,
+      "end": 44,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 23
+    },
+    {
+      "activity": [
+        {
+          "cached": 2108928,
+          "calls": 46,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 34347,
+          "speed": "standard",
+          "uncached": 176578,
+          "writes": 0
+        },
+        {
+          "cached": 52480,
+          "calls": 3,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 464,
+          "speed": "standard",
+          "uncached": 35203,
+          "writes": 0
+        }
+      ],
+      "day": 11,
+      "end": 99,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 44,
+      "status": "mixed",
+      "window": 23
+    },
+    {
+      "activity": [
+        {
+          "cached": 8050688,
+          "calls": 73,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 40242,
+          "speed": "standard",
+          "uncached": 121179,
+          "writes": 0
+        }
+      ],
+      "day": 12,
+      "end": 97,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 24
+    },
+    {
+      "activity": [
+        {
+          "cached": 496128,
+          "calls": 17,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 9570,
+          "speed": "standard",
+          "uncached": 144519,
+          "writes": 0
+        }
+      ],
+      "day": 13,
+      "end": 5,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 25
+    },
+    {
+      "activity": [
+        {
+          "cached": 2002688,
+          "calls": 35,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 21895,
+          "speed": "standard",
+          "uncached": 284032,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 13,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 26
+    },
+    {
+      "activity": [
+        {
+          "cached": 20889344,
+          "calls": 199,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 65334,
+          "speed": "standard",
+          "uncached": 484997,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 98,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 13,
+      "status": "isolated",
+      "window": 26
+    },
+    {
+      "activity": [
+        {
+          "cached": 27266560,
+          "calls": 241,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 73531,
+          "speed": "standard",
+          "uncached": 464531,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 100,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 27
+    },
+    {
+      "activity": [
+        {
+          "cached": 29637248,
+          "calls": 231,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 57045,
+          "speed": "standard",
+          "uncached": 455657,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 100,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 28
+    },
+    {
+      "activity": [
+        {
+          "cached": 1417344,
+          "calls": 13,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 2264,
+          "speed": "standard",
+          "uncached": 8362,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 4,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 29
+    },
+    {
+      "activity": [
+        {
+          "cached": 33123200,
+          "calls": 211,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 51703,
+          "speed": "standard",
+          "uncached": 457324,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 100,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 30
+    },
+    {
+      "activity": [
+        {
+          "cached": 32834432,
+          "calls": 215,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 55579,
+          "speed": "standard",
+          "uncached": 270242,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 100,
+      "meter": "five_hour",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 31
+    },
+    {
+      "activity": [
+        {
+          "cached": 1678336,
+          "calls": 26,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 10797,
+          "speed": "standard",
+          "uncached": 88607,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 1,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 144256,
+          "calls": 5,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 1752,
+          "speed": "standard",
+          "uncached": 60086,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 1,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 1,
+      "status": "excluded",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1133440,
+          "calls": 22,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 14387,
+          "speed": "standard",
+          "uncached": 58448,
+          "writes": 0
+        },
+        {
+          "cached": 1327744,
+          "calls": 18,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 12914,
+          "speed": "standard",
+          "uncached": 32684,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 6,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 1,
+      "status": "mixed",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 4083840,
+          "calls": 55,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 27137,
+          "speed": "standard",
+          "uncached": 213459,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 8,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 6,
+      "status": "excluded",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1256832,
+          "calls": 22,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 12314,
+          "speed": "standard",
+          "uncached": 67995,
+          "writes": 0
+        },
+        {
+          "cached": 1938304,
+          "calls": 27,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 14639,
+          "speed": "standard",
+          "uncached": 92271,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 13,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 8,
+      "status": "mixed",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1392640,
+          "calls": 23,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 9491,
+          "speed": "standard",
+          "uncached": 93232,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 14,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 13,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 1729536,
+          "calls": 39,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 16733,
+          "speed": "standard",
+          "uncached": 102085,
+          "writes": 0
+        }
+      ],
+      "day": 0,
+      "end": 20,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 14,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 2455680,
+          "calls": 61,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 25221,
+          "speed": "standard",
+          "uncached": 242308,
+          "writes": 0
+        }
+      ],
+      "day": 3,
+      "end": 31,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 20,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 2204672,
+          "calls": 41,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 24005,
+          "speed": "standard",
+          "uncached": 67704,
+          "writes": 0
+        }
+      ],
+      "day": 4,
+      "end": 38,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 31,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 2984320,
+          "calls": 58,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 30042,
+          "speed": "standard",
+          "uncached": 206011,
+          "writes": 0
+        }
+      ],
+      "day": 4,
+      "end": 13,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 3174400,
+          "calls": 74,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 48305,
+          "speed": "standard",
+          "uncached": 130709,
+          "writes": 0
+        }
+      ],
+      "day": 5,
+      "end": 27,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 13,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 3906816,
+          "calls": 68,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 40296,
+          "speed": "standard",
+          "uncached": 153880,
+          "writes": 0
+        }
+      ],
+      "day": 5,
+      "end": 23,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 9,
+      "status": "isolated",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 8214400,
+          "calls": 130,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 87404,
+          "speed": "standard",
+          "uncached": 526782,
+          "writes": 0
+        }
+      ],
+      "day": 6,
+      "end": 49,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 23,
+      "status": "isolated",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 97408,
+          "calls": 5,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 1077,
+          "speed": "standard",
+          "uncached": 69255,
+          "writes": 0
+        }
+      ],
+      "day": 6,
+      "end": 2,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 5266816,
+          "calls": 68,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 26716,
+          "speed": "standard",
+          "uncached": 322589,
+          "writes": 0
+        }
+      ],
+      "day": 7,
+      "end": 4,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 2,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 60664320,
+          "calls": 854,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 187021,
+          "speed": "standard",
+          "uncached": 1881699,
+          "writes": 0
+        }
+      ],
+      "day": 8,
+      "end": 27,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 4,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 9753728,
+          "calls": 142,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 50029,
+          "speed": "standard",
+          "uncached": 530392,
+          "writes": 0
+        }
+      ],
+      "day": 9,
+      "end": 32,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 27,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 12750720,
+          "calls": 126,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 39800,
+          "speed": "standard",
+          "uncached": 491680,
+          "writes": 0
+        }
+      ],
+      "day": 10,
+      "end": 36,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 32,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 382592,
+          "calls": 12,
+          "context": "short",
+          "model": "gpt-6-astra",
+          "output": 2508,
+          "speed": "standard",
+          "uncached": 24928,
+          "writes": 0
+        }
+      ],
+      "day": 10,
+      "end": 37,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 36,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 27839104,
+          "calls": 199,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 70686,
+          "speed": "standard",
+          "uncached": 637043,
+          "writes": 0
+        }
+      ],
+      "day": 11,
+      "end": 45,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 37,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 2108928,
+          "calls": 46,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 34347,
+          "speed": "standard",
+          "uncached": 176578,
+          "writes": 0
+        },
+        {
+          "cached": 52480,
+          "calls": 3,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 464,
+          "speed": "standard",
+          "uncached": 35203,
+          "writes": 0
+        }
+      ],
+      "day": 11,
+      "end": 54,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 45,
+      "status": "mixed",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 8050688,
+          "calls": 73,
+          "context": "short",
+          "model": "gpt-6.2-astra",
+          "output": 40242,
+          "speed": "standard",
+          "uncached": 121179,
+          "writes": 0
+        }
+      ],
+      "day": 12,
+      "end": 70,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 54,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 496128,
+          "calls": 17,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 9570,
+          "speed": "standard",
+          "uncached": 144519,
+          "writes": 0
+        }
+      ],
+      "day": 13,
+      "end": 71,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 70,
+      "status": "isolated",
+      "window": 4
+    },
+    {
+      "activity": [
+        {
+          "cached": 2002688,
+          "calls": 35,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 21895,
+          "speed": "standard",
+          "uncached": 284032,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 2,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 5
+    },
+    {
+      "activity": [
+        {
+          "cached": 20889344,
+          "calls": 199,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 65334,
+          "speed": "standard",
+          "uncached": 484997,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 15,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 2,
+      "status": "isolated",
+      "window": 5
+    },
+    {
+      "activity": [
+        {
+          "cached": 91444352,
+          "calls": 696,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 184543,
+          "speed": "standard",
+          "uncached": 1385874,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 48,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 6
+    },
+    {
+      "activity": [
+        {
+          "cached": 32834432,
+          "calls": 215,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 55579,
+          "speed": "standard",
+          "uncached": 270242,
+          "writes": 0
+        }
+      ],
+      "day": 14,
+      "end": 16,
+      "meter": "weekly",
+      "plan": "plus",
+      "start": 0,
+      "status": "isolated",
+      "window": 7
+    },
+    {
+      "activity": [
+        {
+          "cached": 449811200,
+          "calls": 3447,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 1003127,
+          "speed": "standard",
+          "uncached": 5861758,
+          "writes": 0
+        }
+      ],
+      "day": 15,
+      "end": 24,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 0,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 777533339,
+          "calls": 5530,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 1716551,
+          "speed": "standard",
+          "uncached": 9920835,
+          "writes": 0
+        }
+      ],
+      "day": 16,
+      "end": 65,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 24,
+      "status": "isolated",
+      "window": 1
+    },
+    {
+      "activity": [
+        {
+          "cached": 41536029,
+          "calls": 290,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 91176,
+          "speed": "standard",
+          "uncached": 517515,
+          "writes": 0
+        }
+      ],
+      "day": 16,
+      "end": 2,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 0,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 538397378,
+          "calls": 3895,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 1249527,
+          "speed": "standard",
+          "uncached": 6764828,
+          "writes": 0
+        }
+      ],
+      "day": 17,
+      "end": 32,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 2,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 90705870,
+          "calls": 863,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 324814,
+          "speed": "standard",
+          "uncached": 2377335,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 38,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 32,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 7062752,
+          "calls": 82,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 25400,
+          "speed": "standard",
+          "uncached": 322345,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 39,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 38,
+      "status": "excluded",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 966465,
+          "calls": 19,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 3747,
+          "speed": "standard",
+          "uncached": 101612,
+          "writes": 0
+        },
+        {
+          "cached": 21408826,
+          "calls": 186,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 55298,
+          "speed": "standard",
+          "uncached": 300524,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 40,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 39,
+      "status": "mixed",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 2845304,
+          "calls": 12,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 7080,
+          "speed": "standard",
+          "uncached": 14263,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 40,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 40,
+      "status": "excluded",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 17870046,
+          "calls": 185,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 40128,
+          "speed": "standard",
+          "uncached": 385203,
+          "writes": 0
+        },
+        {
+          "cached": 12848314,
+          "calls": 86,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 15453,
+          "speed": "standard",
+          "uncached": 159821,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 41,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 40,
+      "status": "mixed",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 45121831,
+          "calls": 446,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 159677,
+          "speed": "standard",
+          "uncached": 642854,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 44,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 41,
+      "status": "excluded",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 8954245,
+          "calls": 94,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 42742,
+          "speed": "standard",
+          "uncached": 434501,
+          "writes": 0
+        },
+        {
+          "cached": 10012753,
+          "calls": 75,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 37623,
+          "speed": "standard",
+          "uncached": 137226,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 45,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 44,
+      "status": "mixed",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 11395537,
+          "calls": 78,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 28163,
+          "speed": "standard",
+          "uncached": 122861,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 46,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 45,
+      "status": "excluded",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 105241225,
+          "calls": 835,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 299434,
+          "speed": "standard",
+          "uncached": 1647832,
+          "writes": 0
+        }
+      ],
+      "day": 18,
+      "end": 52,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 46,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 65155401,
+          "calls": 465,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 207027,
+          "speed": "standard",
+          "uncached": 925400,
+          "writes": 0
+        }
+      ],
+      "day": 19,
+      "end": 56,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 52,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 6637933,
+          "calls": 34,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 16863,
+          "speed": "standard",
+          "uncached": 58913,
+          "writes": 0
+        }
+      ],
+      "day": 19,
+      "end": 56,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 56,
+      "status": "excluded",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 137105,
+          "calls": 8,
+          "context": "short",
+          "model": "gpt-6.1-sol",
+          "output": 1384,
+          "speed": "standard",
+          "uncached": 35239,
+          "writes": 0
+        },
+        {
+          "cached": 2431853,
+          "calls": 31,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 9664,
+          "speed": "standard",
+          "uncached": 73474,
+          "writes": 0
+        }
+      ],
+      "day": 19,
+      "end": 56,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 56,
+      "status": "mixed",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 2864023,
+          "calls": 21,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 4917,
+          "speed": "standard",
+          "uncached": 48478,
+          "writes": 0
+        }
+      ],
+      "day": 19,
+      "end": 57,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 56,
+      "status": "excluded",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 522633547,
+          "calls": 3874,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 1402679,
+          "speed": "standard",
+          "uncached": 8197558,
+          "writes": 0
+        }
+      ],
+      "day": 19,
+      "end": 87,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 57,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 209371943,
+          "calls": 1579,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 598909,
+          "speed": "standard",
+          "uncached": 3650146,
+          "writes": 0
+        }
+      ],
+      "day": 20,
+      "end": 100,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 87,
+      "status": "isolated",
+      "window": 2
+    },
+    {
+      "activity": [
+        {
+          "cached": 64846272,
+          "calls": 492,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 201316,
+          "speed": "standard",
+          "uncached": 999124,
+          "writes": 0
+        }
+      ],
+      "day": 20,
+      "end": 4,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 0,
+      "status": "isolated",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 17326761,
+          "calls": 89,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 38754,
+          "speed": "standard",
+          "uncached": 131627,
+          "writes": 0
+        }
+      ],
+      "day": 20,
+      "end": 5,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 4,
+      "status": "excluded",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 19527024,
+          "calls": 67,
+          "context": "long",
+          "model": "gpt-6.2-sol",
+          "output": 37428,
+          "speed": "standard",
+          "uncached": 212874,
+          "writes": 0
+        },
+        {
+          "cached": 216132192,
+          "calls": 1574,
+          "context": "short",
+          "model": "gpt-6.2-sol",
+          "output": 546774,
+          "speed": "standard",
+          "uncached": 6340033,
+          "writes": 0
+        },
+        {
+          "cached": 123129646,
+          "calls": 986,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 277063,
+          "speed": "standard",
+          "uncached": 1866789,
+          "writes": 0
+        }
+      ],
+      "day": 20,
+      "end": 19,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 5,
+      "status": "mixed",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 18807752,
+          "calls": 120,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 30748,
+          "speed": "standard",
+          "uncached": 237047,
+          "writes": 0
+        }
+      ],
+      "day": 20,
+      "end": 20,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 19,
+      "status": "excluded",
+      "window": 3
+    },
+    {
+      "activity": [
+        {
+          "cached": 585445960,
+          "calls": 3951,
+          "context": "short",
+          "model": "gpt-6.3-astra",
+          "output": 1070938,
+          "speed": "standard",
+          "uncached": 5687539,
+          "writes": 0
+        }
+      ],
+      "day": 20,
+      "end": 49,
+      "meter": "weekly",
+      "plan": "prolite",
+      "start": 20,
+      "status": "isolated",
+      "window": 3
+    }
+  ],
+  "start": "2026-11-28"
+}
