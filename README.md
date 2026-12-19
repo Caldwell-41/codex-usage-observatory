@@ -1,81 +1,80 @@
+<div align="center">
+
 # Codex Usage Observatory
 
-**How many tokens does 1% of my Codex limit buy? Has that changed?**
+**Does 1% of your Codex subscription go as far as it used to?**
 
-**One point is 1% of a limit.** Codex logs how much of each limit you've used as a whole percentage (`used_percent`). If your weekly usage goes from 34% to 37%, you've used **3 percentage points**. If that work took 4.2 million weighted tokens, divide by 3 to get **1.4 million weighted tokens per 1%**.
+[![Models · 8 supported](https://img.shields.io/badge/Models-8_supported-2264ae?style=flat-square)](#supported-models) [![Analysis · local](https://img.shields.io/badge/Analysis-local-06746c?style=flat-square)](#run-a-private-report) [![Sharing · opt-in](https://img.shields.io/badge/Sharing-opt--in-6946a3?style=flat-square)](#privacy-at-a-glance)
 
-Run a private report to see your raw and [weighted tokens](#read-the-results) per point, resets and uncertainty for each model and plan. Weekly and five-hour limits appear separately. You can also contribute a completed week to the community dataset.
+</div>
 
-This is an independent project. OpenAI's included subscription formula is unknown. The tool measures what happened on the accounts that took part.
+Counting prompts or hours can’t reliably tell us whether the same work uses more of a Codex limit over time. We pair logged tokens with increases in the usage meter to estimate **how many weighted tokens 1% covers** for each supported OpenAI model, plan and limit.
+
+This is a first attempt. The method may have flaws, and we’ll improve it as we learn. Anyone can use the [MIT-licensed code](LICENSE) and public v3 measurements released under [CC0](DATA-LICENSE) to reproduce the community analysis and explore new questions as the sample grows.
 
 <picture>
   <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="media/community-narrow-dark.svg">
   <source media="(max-width: 580px)" srcset="media/community-narrow-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="media/community-dark.svg">
-  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Each weekly average needs at least 10 qualifying contributors.">
+  <img src="media/community-light.svg" alt="Weighted tokens per 1% of a Codex limit. Results from fewer than ten accounts are preliminary. The linked table lists values and account counts.">
 </picture>
 
-[All charts and exact values](media/README.md) · [Compare models and weeks](#compare-models-and-weeks) · [Contribute a week](#contribute-one-week)
+<div align="center">
 
-## Run a private report
+[All charts and numbers](media/README.md) · [Contribute](#how-do-you-contribute) · [Run privately](#run-a-private-report) · [Methodology](#methodology-v1)
 
-Use Python 3.10 or newer. On Windows replace `python3` with `py -3`. Clone the project or [download the ZIP](https://github.com/Caldwell-41/codex-usage-observatory/archive/refs/heads/main.zip) and open a terminal in the extracted folder.
+</div>
 
-```sh
-git clone https://github.com/Caldwell-41/codex-usage-observatory.git
-cd codex-usage-observatory
-python3 observatory.py analyse --model all --days 21
-```
+<a name="compare-models-and-weeks"></a>
 
-Open the printed `report.md` path. Reports and personal charts stay under `~/.codex-usage-observatory/` by default. The analysis runs offline. No GitHub account is needed.
+## How do I read the graph?
 
-**Prefer just one model?** Replace `all` with an exact ID on every command that reads logs. Omitting `--model` selects `gpt-6.3-astra`. For example, to look at Sol alone, run
+Read the dots from left to right. **Up** means more weighted tokens for the same 1% of your limit. **Down** means fewer. **1.4M** means 1.4 million tokens. **One point** is 1% of the limit.
 
-```sh
-python3 observatory.py analyse --model gpt-6.2-sol --days 21
-```
+<details>
+<summary><strong>What do the dots and lines mean?</strong></summary>
 
-| Family | Supported log IDs |
-|---|---|
-| Astra | `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6-astra` |
-| Sol | `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol` |
-| Terra | `gpt-6.1-terra` |
-| Luna | `gpt-6-luna` |
+- **In the one-account example**, vertical lines mark resets. A reset splits a day, so its date appears in both periods. The dashed line shows the mean across all 186 percentage points. Whole-number meter readings make small differences hard to interpret.
+- **In community results**, each dot shows a weekly average. The number below it counts the accounts. A hollow dot means fewer than ten. A gap means no eligible data.
+- **The dashed line across weekly dots** gives each week equal weight, even when more people contributed in one week. Vertical bars through the dots show approximate 95% intervals when available. Longer bars mean more uncertainty.
 
-`all` scans each log once and keeps the models separate. Unknown model names stay out of exports. Use `--start YYYY-MM-DD --end YYYY-MM-DD` for a fixed period. Dates are GMT and the end is excluded.
+</details>
 
-### Read the results
+<details>
+<summary><strong>Why count weighted tokens?</strong></summary>
 
-**Why can I see more than 100 points?** We add up increases on each meter across resets. If you use 70 points of your weekly limit, then another 40 after it resets, the report counts 110 weekly points. The same work can move the five-hour meter too, so we never add the two meters together.
+A token is a small piece of text or code. Codex can reuse text it has already read. That costs fewer credits than reading new text. Giving each type of token a different weight makes it easier to compare weeks when the amount of reuse changes.
 
-- **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
-- **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
-- **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
-- **Speed** comes from Codex settings when available. Fast and other nonstandard tiers stay out of Standard estimates. Missing speed is labelled `unrecorded` and provisionally treated as Standard.
-- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence.
+</details>
 
-If no data appears, check `CODEX_HOME` or pass `--home /path/to/.codex`. Python 3.14+ reads Zstandard archives directly. On older Python versions, install `zstandard` in a virtual environment for compressed sessions. Install `tzdata` there if working-hour comparisons are unavailable.
+<details>
+<summary><strong>Does a lower dot mean my subscription changed?</strong></summary>
 
-### If you use more than one computer
+Different people may have contributed that week. We [compare the same accounts](METHODS.md#when-to-call-a-change-meaningful) over one and two weeks to check whether they also got fewer tokens. Even a clear change can’t tell us what caused it.
 
-On each additional computer for the **same account**, export a period covering your report. Use the same model selection on all devices.
+Compare numbers within one model, plan and limit. Each model has its own scale. When enough people use two models, a separate graph compares the [API value](METHODS.md#how-we-compare-api-value) of the work that 1% covered.
 
-```sh
-python3 observatory.py export --model all --days 30
-```
+</details>
 
-Transfer that file privately to the main computer. Repeat `--include` for each extra device on both analysis and preparation. The tool merges the timelines and removes duplicate copies of the same call.
+<a name="ask-a-coding-agent"></a>
+<a name="contribute-one-week"></a>
 
-```sh
-python3 observatory.py analyse --model all --days 21 --include "PATH_TO_DEVICE.jsonl"
-python3 observatory.py prepare --model all --include "PATH_TO_DEVICE.jsonl"
-```
+## How do you contribute?
 
-Old single-model exports can only cover their original model. For `all`, export again from the original logs. If several accounts shared a log folder, another machine is missing, or ChatGPT or cloud activity also moved the meter, keep uncertain results private.
+Give this prompt to a coding agent that can read your local Codex logs.
 
-## Privacy at a glance
+> Use https://github.com/Caldwell-41/codex-usage-observatory and follow AGENTS.md. Analyse my last 21 days locally for all supported models. Check for missing devices, excluded activity and unknown speeds. Prepare one file for my last completed week, Monday to Sunday GMT. Show me the exact file, warnings, GitHub login and CC0 terms. Wait for my explicit approval before uploading anything. Then open one pull request, give me the link and leave merging to the owner.
 
-**A contribution is public and identifiable.** Sharing is optional. There is no collection server, telemetry or background uploader. The minimum sample size for a graph provides no anonymity. Even submissions too small for a graph are public once uploaded.
+### Privacy at a glance
+
+**Contributions are public and linked to your GitHub account.** Your account could be the only one behind a dot. The file includes dates, models, plan, speed, token totals, meter readings and resets. It leaves out prompts, replies, code, file paths and exact times. People can link your weeks together and infer work patterns.
+
+Your file can become public on GitHub before the pull request opens. Copies can survive deletion. Share only data you can release under [CC0](DATA-LICENSE), which lets anyone reuse it. A hosted agent may retain commands and output.
+
+<details>
+<summary><strong>Exactly what stays private and what becomes public</strong></summary>
+
+There’s no collection server, telemetry or background uploader. Every uploaded contribution is public, even if it never qualifies for the graph.
 
 | Step | What happens |
 |---|---|
@@ -88,11 +87,16 @@ Old single-model exports can only cover their original model. For `all`, export 
 
 **It leaves out** prompts, replies, code, tool output, project names, paths, credentials, IP addresses, machine names, Codex account and session IDs, device keys, exact event times, private reports and charts. The collector doesn't query T3's database.
 
-**Your GitHub identity is visible.** The PR shows your handle. The commit uses your handle and a GitHub no-reply email containing your public numeric account ID. Anyone can derive the stable filename from that ID and link weeks and models. Dates, volumes and resets may reveal work patterns. GitHub receives [normal authenticated request metadata](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement). A hosted agent may retain commands and output under its own settings.
+**Your GitHub identity is visible.** The PR shows your handle. The commit uses your handle and a GitHub no-reply email containing your public numeric account ID. Anyone can derive the stable filename from that ID and link weeks and models. Dates, volumes and resets may reveal work patterns. GitHub receives [normal authenticated request metadata](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 Closing a PR or deleting a file cannot recall copies in forks, Git history or archives. Never upload a device export or paste session logs into an issue.
 
-## Contribute one week
+</details>
+
+<details>
+<summary><strong>Contribute one week from the terminal</strong></summary>
+
+For setup, see [Run a private report](#run-a-private-report).
 
 1. Choose **all registered models or one model** before publishing. Each GitHub account gets one file per completed Monday–Sunday GMT week. Both meters go in that file. Use `--week YYYY-MM-DD` with an earlier Monday to choose another week. Add your device exports if needed.
 
@@ -123,23 +127,134 @@ You can safely repeat `prepare` after adding a device. Identical data reuses the
 
 A very busy week may exceed the 1 MiB or 2,200-span public limit. Your private report is still available. Retry with a single model and matching exports from the other devices, or keep the week private. Never split a week into multiple PRs.
 
-## Ask a coding agent
+</details>
 
-> Use https://github.com/Caldwell-41/codex-usage-observatory and follow AGENTS.md. Analyse my last 21 days locally for all supported models. Check device coverage, exclusions and speed. Prepare my last completed GMT week. Show me the exact proposed public JSON, the GitHub account it would be linked to and the CC0 terms. Wait for my explicit approval, then open one data PR and give me the link. Leave merging to the owner.
+<a name="methodology-v1"></a>
 
-For a private report only, ask the agent to stop after analysis. For a single model, replace “all supported models” with its ID.
+<details>
+<summary><strong>Methodology v1</strong></summary>
 
-## Compare models and weeks
+This is the first public overview. The [technical guide](METHODS.md) describes the analysis (`community-v2`) and the measurement format (schema v3).
 
-Each dot shows the **average weighted tokens per 1%** that week. M means million. Each person counts once, regardless of how much they used. Each model has its own vertical scale. The dashed line averages the weekly means on that row. The date beside the mean and median tells you the latest week with enough people for that model.
+### What counts as 1%?
 
-Each dot needs at least ten qualifying accounts. For each account, we need to trace at least 20 points to that model alone on the same plan and limit, with the meter rising on at least two days. We chose 20 because a one-point difference is 5% of a 20-point total, compared with 20% of a five-point total.
+When Codex goes from **34% used to 37% used**, that’s **3 percentage points**. We add up the increases on either side of each reset. The same work can move both the weekly and five-hour meters, so we calculate each limit separately.
 
-An unusually high rate can pull the mean above the median. The bars show approximate 95% intervals, which can be too narrow with small or uneven samples.
+### How do we calculate the rate?
 
-The [trend analysis](METHODS.md#when-to-call-a-change-meaningful) compares the same people over one and two weeks. A signal needs at least ten matched people, a median change of at least 10% and two statistical checks. Two 9% drops compound to a 17.2% drop, so a two-week signal can appear without a one-week signal. We also check whether a one-week signal held up the following week.
+We divide each model’s [published Standard credit rates](METHODS.md#what-1-means) by its rate for new input. On GPT-6.3 Astra, 20 cached input tokens count as much as one new input token. One output token counts as much as five.
 
-**Does 1% buy the same value across models?** We calculate what the tokens would have cost at [fixed Standard API prices](METHODS.md#how-we-compare-api-value). We compare people who used both models in the same week and repeat the calculation using short-request prices throughout. This tests how much long requests affect the result. The subscription formula remains unknown.
+**Astra 6.3 weighted tokens = uncached input × 1 + cached input × 0.05 + output × 5.**
+
+Cached input means cache reads. We subtract it from total input to get uncached input. Output already includes reasoning. We exclude calls with nonzero cache writes.
+
+Divide the model’s eligible weighted tokens by the percentage points we can trace to that model alone. In the **one-account Pro Lite example**, the weekly meter reset twice in six days (13–18 December 2026 GMT). The three periods used 65, 91 and 30 points. The last was still in progress.
+
+**About 256 million ÷ 186 ≈ 1.38 million weighted Astra tokens per 1%.** We divide the totals before rounding. Periods that used more points carry more weight. This example stays separate from community data.
+
+### Which results can we show?
+
+An account qualifies for a model, plan and limit if we can trace at least **20 points** to that model alone, with the meter rising on at least **two days** in a completed Monday–Sunday GMT week. Each account counts equally in that week’s average.
+
+We plot a week as soon as **one account qualifies**. Community intervals require **at least ten accounts**. We [flag a change](METHODS.md#when-to-call-a-change-meaningful) only with at least **ten matched accounts**, a median change of at least 10% in either direction, an interval that excludes zero and a statistical test that passes after adjusting for multiple comparisons.
+
+### Where do the intervals come from?
+
+We recalculate the result **20,000 times**. For a personal report, we randomly pick groups of six nearby readings so that bursts of work stay together. For community results, we pick whole accounts and keep each account’s paired measurements together. The same group or account can be picked more than once.
+
+The middle 95% of those results gives an approximate interval. It shows how much the estimate varies with the sample. It can be too narrow when samples are small or uneven. It can’t correct missing work or incorrect weights.
+
+### Assumptions
+
+**For the same model and speed, we assume that `$1` worth of cached input, `$1` worth of uncached input and `$1` worth of output use the same share of your subscription.** OpenAI’s actual subscription formula may weight them differently.
+
+The dollar amounts are shorthand for the relative weights. The published credit ratios match the short-request API price ratios we use within each model. A dollar of API usage may cover a different share of a limit on another model.
+
+- **Long inputs.** We assume no extra subscription charge for long inputs. The separate [API-value comparison](METHODS.md#how-we-compare-api-value) uses fixed API prices, including long-request rates where applicable.
+- **Coverage.** We assume the logs cover one account across all its devices. Work elsewhere can move the same meter.
+- **Timing.** We match calls to nearby meter increases. Codex reports only whole percentages. Rounding and delays can put usage in the wrong period. We exclude mixed-model periods from model rates.
+- **Speed and reviews.** We provisionally treat missing speed as Standard and ask contributors to confirm it. We exclude known nonstandard speeds such as Fast and assume automated approval reviews use no allowance.
+- **Who contributes.** Volunteers may use Codex differently from other users. A small sample is especially sensitive to one unusual account.
+
+</details>
+
+## Run a private report
+
+If you just want your own numbers, run the commands below. Once you have the code, the analysis runs offline. You don’t need a GitHub account.
+
+Use Python 3.10 or newer. On Windows replace `python3` with `py -3`.
+
+```sh
+git clone https://github.com/Caldwell-41/codex-usage-observatory.git
+cd codex-usage-observatory
+python3 observatory.py analyse --model all --days 21
+```
+
+Open the printed `report.md` path. Reports and personal charts stay under `~/.codex-usage-observatory/` by default. You can also [download the ZIP](https://github.com/Caldwell-41/codex-usage-observatory/archive/refs/heads/main.zip) and run the last command from the extracted folder.
+
+<details>
+<summary><strong>Supported models and date ranges</strong></summary>
+
+### Supported models
+
+**Prefer just one model?** Replace `all` with an exact ID on every command that reads logs. Omitting `--model` selects `gpt-6.3-astra`. For example, to look at Sol alone, run
+
+```sh
+python3 observatory.py analyse --model gpt-6.2-sol --days 21
+```
+
+| Family | Supported log IDs |
+|---|---|
+| Astra | `gpt-6.3-astra`, `gpt-6.2-astra`, `gpt-6-astra` |
+| Sol | `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6-sol` |
+| Terra | `gpt-6.1-terra` |
+| Luna | `gpt-6-luna` |
+
+`all` scans each log once and keeps the models separate. Unknown model names stay out of exports. Use `--start YYYY-MM-DD --end YYYY-MM-DD` for a fixed period. Dates are GMT and the end is excluded.
+
+</details>
+
+<a name="if-you-use-more-than-one-computer"></a>
+
+<details>
+<summary><strong>Combine devices on the same account</strong></summary>
+
+On each additional computer for the **same account**, export a period covering your report. Use the same model selection on all devices.
+
+```sh
+python3 observatory.py export --model all --days 30
+```
+
+Transfer that file privately to the main computer. Repeat `--include` for each extra device on both analysis and preparation. The tool merges the timelines and removes duplicate copies of the same call.
+
+```sh
+python3 observatory.py analyse --model all --days 21 --include "PATH_TO_DEVICE.jsonl"
+python3 observatory.py prepare --model all --include "PATH_TO_DEVICE.jsonl"
+```
+
+Old single-model exports can only cover their original model. For `all`, export again from the original logs. If several accounts shared a log folder, another machine is missing, or ChatGPT or cloud activity also moved the meter, keep uncertain results private.
+
+</details>
+
+<a name="read-the-results"></a>
+
+<details>
+<summary><strong>Read your results and troubleshoot missing data</strong></summary>
+
+**Why can I see more than 100 points?** We add up increases on each meter across resets. If you use 70 points of your weekly limit, then another 40 after it resets, the report counts 110 weekly points. The same work can move the five-hour meter too, so we never add the two meters together.
+
+- **Raw tokens** count input and output once. A high proportion of cached input can make this number very large.
+- **Weighted tokens** express work in units of uncached input for that model. For GPT-6.3 Astra, 20 cache reads count as one uncached input token and one output token counts as five. The [weighting assumptions](METHODS.md#what-1-means) vary by model. Long requests get no extra subscription multiplier.
+- **Mixed activity** occurs when several models use the same account meter. For example, if Astra and Sol run together while the meter rises from 20% to 23%, we record three shared points. Neither model gets those points in its rate. The all-model candidate keeps both token totals. A single-model candidate omits the shared period. The file doesn’t say whether you selected one model or all of them.
+- **Speed** comes from Codex settings when available. Fast and other nonstandard tiers stay out of Standard estimates. Missing speed is labelled `unrecorded` and provisionally treated as Standard.
+- **Uncertainty** grows with sparse activity, whole-number readings and missing work. A missing interval or rate means there wasn't enough usable evidence.
+
+If no data appears, check `CODEX_HOME` or pass `--home /path/to/.codex`. Python 3.14+ reads Zstandard archives directly. On older Python versions, install `zstandard` in a virtual environment for compressed sessions. Install `tzdata` there if working-hour comparisons are unavailable.
+
+</details>
+
+<details>
+<summary><strong>Reproduce the community report or compare your own weeks privately</strong></summary>
 
 To reproduce the community report in a clean clone, run
 
@@ -154,10 +269,16 @@ Use `community --stdout` to print without saving, or `community --json` for aggr
 python3 observatory.py community --personal "PATH_TO_REPORT_FOLDER" --github-id YOUR_NUMERIC_ID
 ```
 
-To rebuild the README charts from committed v3 submissions, run `python3 observatory.py charts`. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
+Run `python3 observatory.py charts` to rebuild the README charts. The generator uses committed v3 submissions and shows the worked example until a public rate qualifies. Use `charts --check` to verify the files without changing them. These commands run offline and never accept a personal report. See [how to refresh the gallery](METHODS.md#publishing-community-charts).
+
+</details>
 
 ## Licences
 
 The software and documentation use the [MIT licence](LICENSE). Public v3 measurement submissions are contributed under [CC0 1.0](DATA-LICENSE). Running the tool, preparing a candidate or generating local reports grants no rights to private material. No data licence was provided for v1 or v2 files. The CC0 release only covers v3 contributions.
 
 Run `python3 -m unittest discover -s tests -v` to test with synthetic sessions. The tests do not read your Codex home.
+
+---
+
+Codex Usage Observatory is an independent project with no affiliation to OpenAI. Estimates reflect the accounts measured. OpenAI’s exact subscription formula is unknown.

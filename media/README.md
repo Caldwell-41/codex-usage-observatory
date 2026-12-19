@@ -2,8 +2,30 @@
 
 # Community charts
 
-No week in the reporting period meets the coverage threshold.
+No eligible community rates yet. The graph shows a worked example from one account, separate from the public dataset.
 
-A chart needs at least 10 people using the same model, plan and limit in the same week. Each person needs at least 20 percentage points across two days.
+<picture>
+  <source media="(max-width: 580px) and (prefers-color-scheme: dark)" srcset="community-narrow-dark.svg">
+  <source media="(max-width: 580px)" srcset="community-narrow-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="community-dark.svg">
+  <img src="community-light.svg" alt="Preliminary example · 1 account. Values are listed below.">
+</picture>
+
+### GPT-6.3 Astra · Pro Lite weekly limit · 13–18 December 2026 GMT
+
+The weekly limit reset partway through 14 and 18 December. The last period was incomplete.
+
+| Dates (GMT) | Points used | Weighted tokens per 1% |
+|---|---:|---:|
+| 13–14 Dec | 65 | 1.40M |
+| 14–18 Dec | 91 | 1.36M |
+| 18 Dec | 30 | 1.39M |
+| **Overall** | **186** | **1.38M** |
+
+The mean is total weighted tokens divided by total points. The [worked example](../README.md#methodology-v1) explains the rounding and limitations.
 
 [How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)
+
+---
+
+Codex Usage Observatory is an independent project with no affiliation to OpenAI. Estimates reflect the accounts measured. OpenAI’s exact subscription formula is unknown.

@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from test_measurement import jsonl
+from usage import REPORT_FOOTER
 
 CLI = Path(__file__).resolve().parents[1] / "observatory.py"
 
@@ -44,6 +45,7 @@ class CLIWorkflow(TestCase):
             self.assertIn("**99**", output)
             report = next(dest.glob("report-*"))
             self.assertTrue((report / "prolite-weekly.svg").is_file())
+            self.assertTrue((report / "report.md").read_text().endswith(REPORT_FOOTER))
             cli(
                 "prepare",
                 "--out",

@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from usage import REPORT_FOOTER
 from usage.collect import collect, save_private, stamp, timestamp
 from usage.community import report, summary
 from usage.data import (
@@ -111,7 +112,9 @@ def parser():
     )
     cmd = commands.add_parser("validate", help="Check a prepared JSON file locally")
     cmd.add_argument("file", type=Path)
-    cmd = commands.add_parser("charts", help="Build public SVGs from committed v3 submissions")
+    cmd = commands.add_parser(
+        "charts", help="Build charts from eligible public v3 submissions or the worked example"
+    )
     cmd.add_argument("--check", action="store_true", help="Check the gallery without writing files")
     cmd = commands.add_parser(
         "community", help="Compare accepted measurements by plan and calendar week"
@@ -163,7 +166,7 @@ def community(args):
         output = summary(docs, private=bool(args.personal))
         print(json.dumps(output, allow_nan=False, indent=2, sort_keys=True))
         return
-    output = report(docs, private=bool(args.personal))
+    output = report(docs, private=bool(args.personal)) + REPORT_FOOTER
     if args.stdout:
         print(output)
     else:
@@ -240,6 +243,7 @@ def local(args):
         print("Local only.", dest)
         return
     body, charts = personal(rows, issues, start, end, args.model)
+    body += REPORT_FOOTER
     dest = out / now.strftime("report-%Y%m%dT%H%M%S-%fZ")
     dest.mkdir(mode=0o700)
     (dest / "report.md").write_text(body, encoding="utf-8")

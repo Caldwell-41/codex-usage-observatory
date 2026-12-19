@@ -1,18 +1,24 @@
-"""Build the public gallery from the checkout's committed CC0 submissions only."""
+"""Render committed CC0 submissions, or the disclosed example when no rate qualifies."""
 
 import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 
+from . import REPORT_FOOTER
 from .charts import (
+    CAUTION,
+    EXAMPLE_OVERALL,
+    EXAMPLE_PERIODS,
+    EXAMPLE_TITLE,
     WEEKS,
     dollars,
+    example,
     model_name,
     percent,
+    preliminary_label,
     render,
     scope_name,
     stamp,
-    waiting,
 )
 from .community import MIN_PAIRS, quantity, summary, two_week_result
 from .data import DAYS, history, require
@@ -46,11 +52,14 @@ def _delta(item):
 
 
 def _estimates(rows, pairs):
+    title = "Weekly estimates and account counts"
+    if any("mean_ci" in row for row in rows):
+        title += " with approximate 95% intervals where available"
     lines = [
         "<details>",
-        "<summary>Weekly estimates, changes and approximate 95% intervals</summary>",
+        f"<summary>{title}</summary>",
         "",
-        "| Week | Model | People | Mean weighted tokens per 1% | Median weighted tokens per 1% | Priced | Mean API value per 1% |",
+        "| Week | Model | Accounts | Mean weighted tokens per 1% | Median weighted tokens per 1% | Priced | Mean API value per 1% |",
         "|---|---|---:|---:|---:|---:|---:|",
     ]
     rows = sorted(rows, key=lambda r: (r["week"], r["model"]), reverse=True)
@@ -125,7 +134,8 @@ def artifacts(data):
     )
     files = {}
     index = [MARKER, "", "# Community charts", ""]
-    qualified = [r for r in data["weekly"] if r["n"] >= MIN_PAIRS]
+    # The analysis has already applied the 20-point, two-day rule per account.
+    qualified = data["weekly"]
     if data["through_week"]:
         received = date.fromisoformat(data["through_week"]) + timedelta(days=6)
         index += [
@@ -133,13 +143,25 @@ def artifacts(data):
             "",
         ]
     if not qualified:
-        _variants(files, "community", waiting)
+        _variants(files, "community", example)
         index += [
-            "No week in the reporting period meets the coverage threshold.",
+            "No eligible community rates yet. The graph shows a worked example from one account, "
+            "separate from the public dataset.",
+            "",
+        ] + _picture("community", EXAMPLE_TITLE) + [
+            "",
+            "### GPT-6.3 Astra · Pro Lite weekly limit · 13–18 December 2026 GMT",
+            "",
+            "The weekly limit reset partway through 14 and 18 December. The last period was incomplete.",
+            "",
+            "| Dates (GMT) | Points used | Weighted tokens per 1% |",
+            "|---|---:|---:|",
+            *[f"| {label} | {points} | {value:.2f}M |" for label, points, value in EXAMPLE_PERIODS],
+            f"| **Overall** | **{sum(p for _, p, _ in EXAMPLE_PERIODS)}** | **{EXAMPLE_OVERALL:.2f}M** |",
             "",
             (
-                f"A chart needs at least {MIN_PAIRS} people using the same model, plan and limit in the same week. "
-                "Each person needs at least 20 percentage points across two days."
+                "The mean is total weighted tokens divided by total points. "
+                "The [worked example](../README.md#methodology-v1) explains the rounding and limitations."
             ),
             "",
         ]
@@ -152,25 +174,27 @@ def artifacts(data):
         )
         if through != data["through_week"]:
             index += [
-                f"The latest qualifying week started {stamp(last, True)}. Newer weeks have too few contributors.",
+                f"The latest eligible rate is for the week of {stamp(last, True)}. Later submissions had no eligible rates.",
                 "",
             ]
         index += [
             (
-                f"Each dot averages tokens per 1% across people in one week. We show up to {WEEKS} weeks. Each person counts once. "
-                "A dashed line averages the weekly means shown for that model. A missing week breaks the line. "
-                "The [paired tests](../METHODS.md#when-to-call-a-change-meaningful) check for changes among returning contributors."
+                f"Each dot averages weighted tokens per 1% across eligible accounts in one week. We show up to {WEEKS} weeks. "
+                "Each account must have at least 20 points on that model, plan and limit across at least two days. "
+                "A dashed line averages the weekly means shown. A missing week breaks the line."
             ),
             "",
             (
-                "Each row labels its most recent qualifying week. Compare the mean with the median to spot the effect of extreme values. "
-                "The 95% bootstrap intervals are approximate and can be too narrow for small or uneven samples."
+                f"Rates from fewer than {MIN_PAIRS} accounts are preliminary and shown as hollow dots. "
+                f"The dated headline uses the latest week with at least {MIN_PAIRS} accounts if available, otherwise the latest eligible week. "
+                f"Intervals need {MIN_PAIRS} accounts and [change tests](../METHODS.md#when-to-call-a-change-meaningful) need {MIN_PAIRS} matched accounts. "
+                "Approximate 95% intervals can be too narrow for small or uneven samples."
             ),
             "",
             (
                 f"API values use the [fixed Standard prices from {data['api_prices']}](../METHODS.md#how-we-compare-api-value). "
                 "The headline shows dollars only when the entire weekly sample can be priced. The tables show how many people could be priced, plus every qualifying model pair. "
-                f"We need {MIN_PAIRS} people for each estimate. A dash means coverage fell short."
+                f"API estimates need {MIN_PAIRS} priced accounts or matched pairs. A dash means coverage fell short."
             ),
             "",
         ]
@@ -208,13 +232,17 @@ def artifacts(data):
                 pairs,
                 date.fromisoformat(latest[key]),
             )
-            index += ["## " + title, ""] + _picture(name, title) + [""]
+            index += ["## " + title, ""]
+            warning = preliminary_label(scopes[key])
+            if warning:
+                index += [f"**{warning}.** {CAUTION}", ""]
+            index += _picture(name, title) + [""]
             index += _estimates(scopes[key], pairs)
     index += [
         "[How to contribute](../README.md#contribute-one-week) · [Methods and limitations](../METHODS.md)",
         "",
     ]
-    files["README.md"] = "\n".join(index)
+    files["README.md"] = "\n".join(index) + REPORT_FOOTER
     return {
         name: MARKER + "\n" + content if name.endswith(".svg") else content
         for name, content in files.items()
